@@ -1,0 +1,64 @@
+# Acceptance and measurement plan
+
+**Execution status • All application tests and benchmarks are unrun.** Environment inventory and documentation reviews are separate from product verification. Use [A1–A3](PRD.md) as the release gates.
+
+## Automated layers after kickoff
+
+| Layer | Coverage | Evidence and limits |
+|---|---|---|
+| Python unit tests | Source-specific validation, class aliases and collisions, clipping, containment, coordinate round trips, geometry, assignment ties, occlusion, overlapping zones, cooldowns, incident clocks, tracking reset, quality thresholds, explanations and risk | Synthetic boxes and a controlled clock prove logic only. Include exact duration, edge, zero-area and long-gap boundaries. |
+| Python integration | Mock capture and detector, real temporary SQLite and private evidence directory, Alembic, start/stop races, cancellation, thread cleanup, writes, forced failure, restart, filters, role scope, expiry, validation and WebSocket replay | Use pytest, HTTPX, an ASGI lifespan and socket-capable test client. Assert API and file outcomes. No real AI claims. |
+| Frontend | Forms, empty, denied, degraded and disconnected states, polygon edits and transforms, alert deduplication, recovery, mute, review, metrics and labelled buttons | Vitest and React Testing Library with explicit fixtures. Use Playwright for canvas layout and browser behaviour. |
+| End to end | Login through live view, zone save, confirmation, evidence review, refresh, logout and two viewers | Label tests using a fixture API or recorded media. Run additional tests on the real local backend, pinned model and camera. |
+| Hardware | Laptop webcam, GPU and forced CPU, file playback, USB and permitted network sources when available | Record device, model digest, thresholds, source description, actual resolution and observed failures. Missing hardware means blocked or untested. |
+
+## Practical scenarios
+
+Use consenting volunteers in a controlled, harmless area. Use a virtual boundary away from actual hazards. Never remove required PPE in a working hazardous area. Label all conditions independently of AI output.
+
+| ID | Exercise | Observable acceptance result |
+|---|---|---|
+| 01 | One worker wearing helmet and vest | Both supported items show compliant with clear evidence. No incident. |
+| 02 | Visible bare head with vest | Correct worker, explicit negative, confirmation after configured elapsed time, one explained missing-helmet snapshot and alert. |
+| 03 | Helmet and clearly visible torso without vest | Missing vest detected and attributed independently. A miss counts against recall. No inferred negative from absent boxes. |
+| 04 | Two workers with different equipment approaching and crossing | Assignments stay with their worker. Ambiguous moments are unknown. Log swaps and duplicate cases. |
+| 05 | Helmet held or on a table | The helmet never certifies the head. A visible negative may confirm, otherwise unknown. |
+| 06 | Reliable entry into a restricted polygon | First inside observation triggers once, independent of PPE timer. Verify normalized point and zone after resizing. |
+| 07 | Exit, remain outside then re-enter | Reliable exit clears after configured interval. New entry gets a new incident. Edge jitter alone produces no duplicate. |
+| 08 | Hide head or feet and briefly obscure the worker | Only supported visible aspects are evaluated. No automatic resolution on disappearance. |
+| 09 | Cover lens, dim, overexpose, defocus and freeze input | Detect unhealthy conditions. Stop safety claims on unreliable data. Compare a real static scene as a control. |
+| 10 | Disconnect and recover camera | Last good time, offline fault and capped retries. New session and tracking state on recovery. No stale incident clearance. |
+| 11 | Keep the same breach in view | One incident sequence and one initial alert despite many frames. Verify acknowledgement and cooldown separately. |
+| 12 | Refresh then restart with existing cases | Snapshot, times, disposition and notes persist. Interrupted open incidents need review. |
+| 13 | Two viewers and one socket outage | One camera owner, one model session and shared JPEG encoding. Both clients converge through REST. No duplicate toasts on replay. |
+| 14 | Missing, mismatched or unsupported model | Block unverified files before loading. Honest unavailable or limited state. No download or simulated PPE. |
+| 15 | Force CPU, then simulate GPU failure separately | Report device and degraded rate. Confirm correct inference on CPU, measure timings and record any missed targets. |
+| 16 | Approved recorded MP4, AVI and MOV plus corrupt input | Report actual codec support. Respect playback time, handle EOF, reject corrupt files gracefully. |
+| 17 | Approved mobile IP camera if available | Real connection, credential redaction, retry and shutdown. If absent, record untested. |
+| 18 | Authorised CCTV RTSP if available | Verify source restriction, recovery after network loss, decoder release and history. If absent, record untested. |
+
+Also test a busy camera, duplicate start requests, rules revised during monitoring, two overlapping polygons, full screen at different aspect ratios, an expired session midstream, viewing a different camera's evidence, failed disk write, locked database, malformed upload, long-running slow viewer, clock change and a browser closed for several minutes. Inject faults only in a disposable test environment with bounded quotas.
+
+## Accuracy protocol
+
+1. Freeze an evaluation manifest with consent, source, viewpoint, clip duration, lighting, scale, split and annotation version. Keep related footage in one split. Choose representative positive, negative and ambiguous scenes. Count independent clips and workers. Keep a held-out session unseen during tuning.
+2. Annotate worker boxes and relationships, worn, missing and unobservable regions, anonymous ground-truth track, entry/exit times and applicable policy. Have a second reviewer reconcile disputed labels. Include ordinary motion with no event. Artificial boxes cannot substitute for footage.
+3. For object scores use class-specific one-to-one matches at a declared overlap threshold, initially IoU ≥0.5. Report precision and recall separately for person, helmet, no helmet, vest and no vest. Separately score worker attribution and track swaps.
+4. For incident scores, define a true episode using the annotated policy and confirmation duration. Match at most one alert by camera, correct ground-truth worker, category, applicable zone and overlapping time interval with a declared tolerance, initially ±1 second. Map temporary tracks to ground truth by spatial and temporal overlap. Extra alerts are false positives. An unalerted eligible episode, even with unknown predictions, is a miss.
+5. Precision = TP / (TP + FP). Recall = TP / (TP + FN). Missed violations = FN. Report false alerts per healthy camera-hour. For a true false-positive rate, predefine non-overlapping, clearly labelled one-second worker-rule windows. On eligible negative windows report FP / (FP + TN), counting at most one false decision per window. Report unknown and excluded coverage separately. Do not mix episode counts with window counts. A zero denominator is unavailable.
+6. Publish raw counts with each rate, per-class and per-condition results, unknown share, blind time, model and settings. Agree on performance acceptance thresholds before viewing held-out results. A single successful live example establishes feasibility only.
+
+## Reproducible performance run
+
+Proposed protocol after functional checks. Plug into power, record power mode, driver, free memory, build commit and runtime versions. Fix 720p request, model and settings. Record negotiated dimensions. Warm up 30 seconds. Measure three five-minute runs per feasible configuration using the same labelled clip for comparisons. Repeat live with one then two viewers, network disabled for local monitoring, and a forced CPU pass. Record cold-start time separately. If shortened for the sprint, state actual sample size.
+
+| Measure | Collection and target |
+|---|---|
+| Capture, inference, display | Unique valid captures, completed analyses and actual unique browser frames per elapsed second respectively. Instrument browser receipt or verify with visible sequence and time markers. Encoder FPS alone is insufficient. Target ≥10 AI FPS, 15–20 display FPS where achievable. |
+| Time | Use monotonic stage clocks. Synchronize GPU timing when necessary. Record mean inference, p50/p95 frame age at inference start and capture-to-decision latency. Test processing under 300 ms separately from rule dwell. |
+| Alert | Record first reliable observation, confirmation, commit, socket receipt and UI render. On one host calibrate time origins or bound clock error with timestamped client acknowledgements. Never subtract unrelated monotonic clocks. Target ≤1 s confirmation to visible alert. Report p50, p95, maximum and misses. |
+| Utilisation | Sample process RAM, CPU, GPU utilization and VRAM where available. Record peak buffers, sequence gaps, reason for drops, reconnects and healthy time divided by scheduled monitoring time. Check for growth over time. |
+
+## Run record
+
+For each test preserve date, commit, operator, test layer, real or mocked components, model digest, rule revision, source, steps, expected and observed result, counts, timing, protected evidence reference and outcome. Use pass, fail, blocked or unrun. Only aggregate results and sanitised diagnostics belong in Git. See [future test commands](../AGENTS.md).

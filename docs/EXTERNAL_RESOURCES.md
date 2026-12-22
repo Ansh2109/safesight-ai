@@ -1,0 +1,47 @@
+# External resources and declaration register
+
+**Inventory as of 22 December 2026.** Distinguish research inputs from dependencies actually shipped. No competition code, model binary, copied application implementation, dataset images, paid API, hosted inference service or camera footage was used to build a prototype in Phase 0.
+
+## Used for planning
+
+- The team brief and [AH-04 listing](https://www.scetathon.com/problems), [event schedule](https://www.scetathon.com/), [rules](https://www.scetathon.com/guidelines) and [Round 1 template](https://www.scetathon.com/SCETATHON%202.0%20Idea%20submission%20Template.pptx) informed the requirements. SCET is the organiser. Use its template for the intended submission.
+- OpenAI Codex assisted with workstation inspection, web and registry research, reasoning, drafting these planning documents and document checks. AI assistance must be declared in the idea submission and final demonstration. Maintain a dated log of further tools, tasks, generated work, human review and modifications.
+- 22 December 2026, Round 1. OpenAI Codex and ChatGPT Spaces helped populate the organiser's template, draft the narration and check slide layouts. ReportLab generated the rehearsal PDF, with pypdf and Poppler for review. The team still needs to check its details, record the video and verify the final submission. Slide 7 includes the AI disclosure and research links.
+- Existing local tools for inspection and document validation included PowerShell, Python, uv, npm, Git, NVIDIA SMI, FFmpeg version reporting, markdown-it-py 4.2.0 (MIT) and Beautiful Soup 4.14.3 (MIT). None of the document validation tools are required runtime dependencies.
+- Read-only public metadata sources included [PyPI](https://pypi.org/), [npm](https://registry.npmjs.org/), [PyTorch wheel indexes](https://download.pytorch.org/whl/cu130/) and [Hugging Face model metadata](https://huggingface.co/api/models/ayushgupta7777/safetyvision-yolov8?blobs=true). No camera data was sent. The default Python torch CPU runtime was queried only for build and device status.
+- Technical references include [Ultralytics tracking](https://docs.ultralytics.com/modes/track/), [NVIDIA driver compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html), [ONNX Runtime CUDA](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html), [SQLite](https://sqlite.org/wal.html), [Node LTS](https://nodejs.org/en/about/previous-releases), [Vite](https://vite.dev/guide/), [Tailwind](https://tailwindcss.com/docs/installation/using-vite), [shadcn/ui](https://ui.shadcn.com/docs/installation/vite), [uv](https://docs.astral.sh/uv/) and the [OWASP references](SECURITY.md). Diagrams are original planning descriptions in Mermaid notation.
+
+## Models and datasets considered
+
+| Work and credit | Terms and action before use |
+|---|---|
+| Ayush Gupta, 2026, [SafetyVision YOLOv8](https://huggingface.co/ayushgupta7777/safetyvision-yolov8) v2 small and v1 nano | Publisher lists AGPL-3.0 for weights. Cite author, model name, version, URL, licence and modifications. Review trust, data rights and publication obligations before choosing. Only [published metadata](MODEL_CARD.md) was read. |
+| v2 training sources per publisher, Roboflow Universe | `ppe-combined-9bprl-mmcaf` v1, `hardhat-safetyvest` v1, `fall-detection-ca3o8` v4, `safety_ppe` v1 and `construction-safety-gears-vcbdq` v1. v1 uses [PPE-Combined v1](https://universe.roboflow.com/mazz-maxx/ppe-combined-9bprl-mmcaf). Individual authors, rights and downstream terms remain unverified. Do not assume a uniform licence. |
+| [innovativeskipper / ppe-compliance-yolov8](https://huggingface.co/innovativeskipper/ppe-compliance-yolov8) | Card labelled MIT. Underlying weights and permission chain unresolved. Research alternative only. |
+| [Roboflow Universe Projects, Construction Site Safety](https://universe.roboflow.com/roboflow-universe-projects/construction-site-safety) | Project displays CC BY 4.0. Confirm exact v27 match and contents before use. Record creator, version, link, modifications and source image terms. |
+| [Ultralytics Construction-PPE](https://docs.ultralytics.com/datasets/detect/construction-ppe/) | November 2026 core listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribute Ultralytics, source, licence and changes. Verify each additional image credit and archive version. Dataset licence differs from training software terms. |
+| [Ultralytics YOLO](https://www.ultralytics.com/license) and ByteTrack | Community Ultralytics package declares AGPL-3.0. Credit the [ByteTrack research](https://arxiv.org/abs/2110.06864) by Zhang et al. Track the actual implementation's licence. The planned integration uses Ultralytics' implementation. |
+| Future local evaluation footage | Obtain permission, record intended use, access, retention and annotation provenance. Do not publish identifiable media with the repository. None collected. |
+
+The team has not selected a project licence or granted publication rights. Resolve compatibility with the [Ultralytics licensing guidance](https://www.ultralytics.com/license) before adoption, including obligations for source availability and distribution. Do not silently assume event eligibility waives a licence. If incompatible, select a separately cleared detector and tracker or declare the limitation. No paid licence assumed.
+
+## Candidate software inventory
+
+See [version plan](ENVIRONMENT.md) for exact candidate releases. This is a planning inventory of principal licences. Check the actual selected archives, generated source and transitive notices at kickoff, including after upgrades.
+
+| Group | Packages and principal notices to retain |
+|---|---|
+| Runtime and tools | CPython PSF licensing, Node.js MIT and bundled notices, npm Artistic-2.0, uv MIT or Apache-2.0, Git GPL-2.0, SQLite public domain. NVIDIA and Microsoft components have their own terms. Record use separately from redistribution. |
+| ML | torch and torchvision BSD-family plus bundled component terms, ONNX Apache-2.0, ONNX Runtime MIT, NumPy and SciPy BSD-family plus bundled notices, lap BSD-2-Clause, psutil BSD, Ultralytics as above. Check CUDA, cuDNN and monitoring library terms. |
+| Media | [opencv-python](https://pypi.org/project/opencv-python/) Apache-2.0 OpenCV core, MIT packaging and included third-party notices. [FFmpeg](https://ffmpeg.org/legal.html) terms depend on build. The separately installed executable reports GPL enabled. Do not bundle it by default. |
+| Server | FastAPI, Pydantic, pydantic-settings, SQLAlchemy, Alembic and argon2-cffi MIT. Uvicorn, websockets, HTTPX and ReportLab BSD-family. python-multipart Apache-2.0, tzdata Apache-2.0 with underlying time-zone data notices. Optional paho-mqtt EPL-2.0 or BSD-3-Clause. |
+| Web | React, React DOM, react-is, React type definitions, Vite and React plugin, Tailwind and Vite plugin, shadcn/ui, React Router, TanStack Query, React Hook Form and resolvers, Zod, Recharts, Konva, react-konva and optional Zustand MIT. TypeScript Apache-2.0. Lucide React ISC with applicable upstream icon notices. |
+| Quality | pytest, Ruff, Vitest, Testing Library, jsdom, ESLint, typescript-eslint and Prettier MIT. Playwright Apache-2.0, browser binaries separately licensed. |
+
+## Declaration workflow
+
+At first use, record date, resource name, exact version or commit, source URL, author, licence and notice location, purpose, modifications, evidence of permission, distribution status and reviewer. Add the resolved dependency and model manifests, downloaded-file digests and actual external API data flows. Preserve required notices. Track AI tools and generated changes even when edited. Reconcile this register against the final repository, presentation and demo. Give separate credits for planning and implementation.
+
+Suggested planning disclosure, to adapt to actual team use
+
+> We used OpenAI Codex for environment inspection, public-source research and the initial product and architecture plans. We reviewed published PPE model and dataset metadata. No competition application or prototype was built during this planning work.

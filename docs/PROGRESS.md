@@ -1,0 +1,43 @@
+# Progress and handoff
+
+**22 December 2026 IST • Phase 0 research and planning complete • Awaiting authorised kickoff**
+
+## Completed
+
+- Inspected the initially empty `A:\hackanthin` workspace, Windows hardware, installed tools, camera device status, default Python packages, free storage and runtime CUDA status. [Detailed findings](ENVIRONMENT.md).
+- Reviewed [competition timing and template](COMPETITION.md). Captured requirements, acceptance criteria, architecture, data model, interfaces, security, milestones, risks, model candidates, external credits, practical test scenarios and demonstration sequence. [Index](../README.md).
+- Compared published model metadata, labels and interfaces. Checked published sizes and SHA-256 strings for four candidate files against the pinned Hub revision. No model bytes obtained or verified locally.
+
+## Current state
+
+| Area | Status |
+|---|---|
+| Implemented features | None. Documentation only. No Git initialization, source, script, app environment, lockfile, model or prototype. |
+| Host | Windows 11 build 26300, i7-13620H, 16 GiB, RTX 4060 Laptop GPU 8,188 MiB, driver 592.00. A: 74.33 GiB free, C: 4.20 GiB free when sampled. UVC webcam listed OK, unopened. |
+| Tools | Python 3.14.6 default, torch 2.11.0+cpu reports CUDA unavailable. Python 3.12 absent. uv 0.13.6, Node 24.19.0 LTS, npm 11.17.0, Git 2.51.0.windows.1 and FFmpeg 9.1 present. |
+| Architecture decisions | One process owns capture, bounded latest-frame pipeline, reviewed ONNX candidate, ByteTrack per session, explicit unknown, normalized zones, durable episode and change history, protected snapshots, shared MJPEG and WebSocket with REST recovery. |
+| Known bugs | No application exists to evaluate. Host concerns include crowded C:, low free RAM at inspection, duplicate global OpenCV variants, stale Anaconda registry entry, CPU-only global torch and global SQLite 3.50.4 WAL caveat. |
+| Unresolved | Selection and kickoff authorisation, checkpoint permission/provenance, actual runtime compatibility, camera access and mode, labelled local examples, per-class vest accuracy and measured performance. All proposed defaults need calibration. |
+| Tests | Hardware and package inventory only. No application, unit, integration, browser, webcam, CUDA execution, AI, accuracy or benchmark tests run. All 18 practical scenarios remain unrun. |
+
+## Pending work
+
+- Before the event, complete the registered team fields, record the video, place its accessible link on slide 8 and check the exported presentation PDF. Review any updated rules and clarify existing checkpoint eligibility. No portal action has been performed.
+- At the organiser's actual start, initialise the repository, identify pre-existing planning work and implement Phase 1 from [the plan](PLAN.md). First milestone is a reproducible isolated environment, working migration, typed health response and accessible web shell with tests.
+- Phases 2–7 build the verified camera-to-review path. Phases 8–10 extend sources, analytics and advanced features only after required gates. Reserve time for Phase 11 validation and honest reporting.
+- For each session record date, phase, completed features, changed files, actual commands, results, failures, known bugs, unresolved decisions and next task. Preserve a clear separation between plans, mocked tests and real demonstrations.
+
+## Phase 0 verification log
+
+- PowerShell inventory commands and the existing Python runtime probe are recorded in [the environment assessment](ENVIRONMENT.md). Public documentation and read-only registry metadata informed proposed versions. No installer ran.
+- Used an in-memory Markdown check with Python, markdown-it-py and Beautiful Soup. All 67 local links in 15 Markdown files resolved. The parser found 28 tables and four fenced Mermaid diagrams. Diagram blocks were checked structurally only. Visual rendering and external link availability were not comprehensively tested.
+- Compared the supplied brief with the documents. Found all 37 HTTP and WebSocket method/path combinations, 12 required entities, 18 practical scenarios, all phase numbers and the eight submission slides. These are documentation coverage checks only.
+- Confirmed no implementation files or Git repository in the project. The next code task remains Phase 1 at authorised kickoff.
+
+## Round 1 preparation · 22 December 2026
+
+The [editable eight-slide proposal](https://chatgpt.com/space/page_de94980e2aec819184c16fe17a2fd5ec) uses the supplied SCETATHON 2.0 template. The registered team name and ID are blank by request. Slide 8 awaits a recording. The [two-page rehearsal script](../output/pdf/SafeSight-AI-Round-1-Video-Script.pdf) targets 4 minutes 40 seconds. It is separate from the PDF that the portal requires.
+
+Reviewed the saved slides and script pages visually. Verified all eight spoken sections against the saved speaker notes and checked the five reference link targets on slide 7. Timing is an estimate. No video was recorded or uploaded. No prototype, model run or submission occurred.
+
+The [local review folder](../output/Round-1/) contains the editable PowerPoint, a slide PDF and a copy of the rehearsal script. The local PowerPoint uses the official template and the saved presentation content from revision 5. Microsoft PowerPoint opened all eight slides and generated the review PDF. The files are independent copies. After filling the team details and recording link, regenerate the slide PDF before submission.
