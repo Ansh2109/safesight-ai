@@ -82,7 +82,7 @@ class Analysis:
                 if self.prev:
                     self.skipped += max(0, seq - self.prev - 1)
                 self.prev = seq
-                boxes, ms = detector.predict(img)
+                boxes, ms = detector.predict(img, settings["policy"].get("profile", "manual"))
                 current_frame = self.feed.raw
                 if (
                     self.feed.cancel.is_set()

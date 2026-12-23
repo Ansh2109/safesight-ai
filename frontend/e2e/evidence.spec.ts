@@ -18,6 +18,30 @@ test("separate public image analysis reaches two dashboards and survives refresh
   const second = await context.newPage();
   await second.goto("/");
   await expect(second.getByText("Alerts online")).toBeVisible();
+  const recovering = await context.newPage();
+  let lost = false,
+    backfill = false;
+  recovering.on("response", (res) => {
+    if (res.url().includes("/events?after=") && res.ok()) backfill = true;
+  });
+  await recovering.routeWebSocket("**/ws/events?*", (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      const item = JSON.parse(message.toString());
+      if (!lost && item.action === "confirmed") {
+        lost = true;
+        void socket.close();
+        void server.close();
+      } else if (
+        !lost ||
+        item.cursor !== undefined ||
+        item.heartbeat !== undefined
+      )
+        socket.send(message);
+    });
+  });
+  await recovering.goto("/");
+  await expect(recovering.getByText("Alerts online")).toBeVisible();
   const messages: number[] = [];
   page.on("websocket", (ws) =>
     ws.on("framereceived", (frame) => {
@@ -37,8 +61,15 @@ test("separate public image analysis reaches two dashboards and survives refresh
     },
   );
   console.log(result.stdout, messages);
-  for (const tab of [page, second])
+  for (const tab of [page, second, recovering])
     await expect(tab.locator(".notice")).toContainText("Restricted entry");
+  expect(lost && backfill).toBe(true);
+  await expect(recovering.getByText("Alerts online")).toBeVisible();
+  await expect(recovering.locator(".notice")).toHaveCount(1);
+  await expect(recovering.locator(".dailyMetrics")).toContainText(
+    "Confirmed today1",
+  );
+  await recovering.close();
   expect(messages.length).toBeGreaterThan(0);
   await page.locator(".notice a").click();
   await expect(page.getByAltText("Confirmation snapshot")).toBeVisible();

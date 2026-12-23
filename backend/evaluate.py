@@ -57,7 +57,7 @@ def run(split="val", stride=1, profile="manual"):
                             [(x - b / 2) * w, (y - d / 2) * h, (x + b / 2) * w, (y + d / 2) * h],
                         )
                     )
-            dets, ms = detector.predict(image)
+            dets, ms = detector.predict(image, profile)
             times.append(ms)
             tracks = {}
             visible = {}
@@ -103,7 +103,7 @@ def run(split="val", stride=1, profile="manual"):
         )
     print("Region-assigned outputs (unscored):", states)
     reports = {}
-    for variant in ["manual", "sensitive"]:
+    for variant in ["balanced"] if profile == "balanced" else ["manual", "sensitive"]:
         thresholds_used = {11: 0.4, **thresholds(Policy(profile=variant).model_dump())}
         reports[variant] = {}
         for k, name in CLASSES.items():
@@ -115,6 +115,7 @@ def run(split="val", stride=1, profile="manual"):
                 "labels": gt[k],
                 "predicted": predicted,
                 "matched": matched,
+                "f1": round(2 * matched / (predicted + gt[k]), 4) if predicted + gt[k] else None,
                 "precision": round(matched / predicted, 4) if predicted else None,
                 "recall": round(matched / gt[k], 4) if gt[k] else None,
             }
@@ -138,6 +139,6 @@ def run(split="val", stride=1, profile="manual"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["train", "val"], default="val")
-    parser.add_argument("--profile", choices=["manual", "sensitive"], default="manual")
+    parser.add_argument("--profile", choices=["manual", "sensitive", "balanced"], default="manual")
     parser.add_argument("--stride", type=int, choices=range(1, 11), default=1)
     run(**vars(parser.parse_args()))

@@ -18,7 +18,7 @@ class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid")
     required: list[Item] = ["helmet", "vest"]
     confidence: float = Field(default=0.45, ge=0.2, le=0.95)
-    profile: Literal["manual", "sensitive"] = "manual"
+    profile: Literal["manual", "sensitive", "balanced"] = "manual"
     confirm: float = Field(default=1.5, ge=0.3, le=20)
     grace: float = Field(default=2, ge=1, le=15)
     clear: float = Field(default=1, ge=0.3, le=10)
@@ -100,7 +100,7 @@ def settings(camera: str):
         "revision": row["revision"] or 0,
         "policy": Policy.model_validate_json(row["policy"]).model_dump()
         if row["policy"]
-        else Policy().model_dump(),
+        else Policy(profile="balanced").model_dump(),
         "zones": [
             {**json.loads(r["data"]), "id": r["id"], "revision": r["saved"]}
             for r in snapshot
@@ -138,7 +138,7 @@ def revision(q, camera, rev, policy=None):
         "INSERT INTO rules VALUES(:c,:r,:p,:t)",
         c=camera,
         r=rev + 1,
-        p=policy or (last["policy"] if last else Policy().model_dump_json()),
+        p=policy or (last["policy"] if last else Policy(profile="balanced").model_dump_json()),
         t=time.time(),
     )
 

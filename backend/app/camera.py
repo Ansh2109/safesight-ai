@@ -85,10 +85,10 @@ class Feed:
         while not self.cancel.is_set():
             cap = None
             try:
-                cap = cv2.VideoCapture(self.c["device"], [cv2.CAP_DSHOW, cv2.CAP_MSMF][driver % 2])
+                cap = cv2.VideoCapture(self.c["device"], [cv2.CAP_MSMF, cv2.CAP_DSHOW][driver % 2])
                 if not cap.isOpened():
                     raise OSError()
-                self.backend = "DirectShow" if driver % 2 == 0 else "Media Foundation"
+                self.backend = "Media Foundation" if driver % 2 == 0 else "DirectShow"
                 cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
                 for key, k in [("width", 3), ("height", 4), ("fps", 5)]:
                     cap.set(k, self.c[key])

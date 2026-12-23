@@ -279,8 +279,10 @@ def review(id: str, body: Review, u=Depends(auth.operator)):
 
 def changes(after):
     return rows(
-        """SELECT seq,incident,action,created,i.camera,i.category,i.track,i.zone_name,i.priority,i.confirmed
-        FROM events JOIN incidents i ON incident=i.id WHERE seq>:n ORDER BY seq LIMIT 100""",
+        """SELECT e.seq,e.incident,CASE WHEN e.action='reviewed' AND e.reason='Close' THEN 'CLOSED' ELSE e.action END AS action,
+         e.created,i.camera,c.name AS camera_name,i.category,i.track,i.zone_name,i.priority,i.confirmed
+        FROM events e JOIN incidents i ON e.incident=i.id JOIN cameras c ON i.camera=c.id
+        WHERE e.seq>:n ORDER BY seq LIMIT 100""",
         n=after,
     )
 
@@ -305,10 +307,14 @@ async def socket(ws: WebSocket, after: int = -1):
     if after < 0:
         after = await asyncio.to_thread(cursor)
     await ws.send_json({"cursor": after})
+    heartbeat = time.monotonic() + 5
     try:
         while True:
             if not await asyncio.to_thread(auth.session, token):
                 return await ws.close(code=1008)
+            if time.monotonic() >= heartbeat:
+                await ws.send_json({"heartbeat": after})
+                heartbeat = time.monotonic() + 5
             for change in await asyncio.to_thread(changes, after):
                 await ws.send_json(change)
                 after = change["seq"]

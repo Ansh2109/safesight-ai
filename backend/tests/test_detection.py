@@ -95,3 +95,22 @@ def test_runtime_loss_reloads_all_models(monkeypatch):
         instance.predict(np.zeros((120, 160, 3), np.uint8))
     assert calls == [("cuda",), ("cpu",)]
     assert instance.status["device"] == "CPU"
+
+
+def test_combined_hats_only_add_independent_strong_boxes():
+    import numpy as np
+
+    from app.inference import shared_ppe
+    from app.safety import thresholds
+
+    vest = np.zeros((1, 17, 1), np.float32)
+    vest[0, :4, 0] = [80, 80, 60, 50]
+    vest[0, 7, 0] = 0.6
+    hardhat = np.zeros((1, 9, 3), np.float32)
+    for i, x in enumerate([81, 240, 380]):
+        hardhat[0, :4, i] = [x, 80, 60, 50]
+        hardhat[0, 4, i] = 0.85 if i < 2 else 0.55
+    combined = shared_ppe(vest, hardhat, (0, 0, 1, 640, 640))
+    assert len(combined) == 2
+    assert sorted(combined[:, 0]) == [50, 210]
+    assert thresholds({"profile": "balanced"})[7] == 0.25

@@ -39,7 +39,7 @@ def run():
                 continue
             img = cv2.imdecode(np.frombuffer(z.read(path), np.uint8), 1)
             tracker = Tracker()
-            dets, _ = detector.predict(img)
+            dets, _ = detector.predict(img, settings["policy"]["profile"])
             tracks = tracker.update(dets, img)
             people, obs = safety.evaluate(
                 img, tracks, dets, [zone], settings["policy"], tracker.visible

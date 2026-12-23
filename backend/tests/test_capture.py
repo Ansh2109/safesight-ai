@@ -48,7 +48,7 @@ def test_failure_retries_release_and_new_session(monkeypatch):
         assert info["reconnects"] == 1
         assert info["last_read"] is not None
         assert info["ai"]["state"] == "Off"
-        assert info["capture_backend"] == "Media Foundation"
+        assert info["capture_backend"] == "DirectShow"
         assert len(opened) == 2 and opened[0].closed
         assert info["state"] == "Degraded" and info["message"] == "Low light"
     finally:

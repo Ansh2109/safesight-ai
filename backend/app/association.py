@@ -12,6 +12,8 @@ ITEMS = {
 
 # Selected on the development split. Keep existing cameras on their manual setting.
 def thresholds(policy):
+    if policy.get("profile") == "balanced":
+        return {3: 0.30, 7: 0.25, 12: 0.20, 9: 0.20}
     if policy.get("profile") == "sensitive":
         return {3: 0.45, 7: 0.35, 12: 0.25, 9: 0.30}
     return {key: policy["confidence"] for key in ITEMS}

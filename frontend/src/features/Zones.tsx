@@ -22,7 +22,7 @@ type Zone = {
   camera: string;
 };
 type Policy = {
-  profile?: "manual" | "sensitive";
+  profile?: "manual" | "sensitive" | "balanced";
   confirm: number;
   clear: number;
   grace: number;
@@ -398,13 +398,13 @@ export function Zones({
                         onChange={(e) =>
                           updateRule({
                             ...rule,
-                            profile:
-                              e.target.value === "sensitive"
-                                ? "sensitive"
-                                : "manual",
+                            profile: e.target.value as Policy["profile"],
                           })
                         }
                       >
+                        <option value="balanced">
+                          Balanced · combined helmets
+                        </option>
                         <option value="manual">
                           Single confidence threshold
                         </option>
@@ -413,6 +413,13 @@ export function Zones({
                         </option>
                       </select>
                     </label>
+                    {rule.profile === "balanced" && (
+                      <small>
+                        Combined helmet models · Helmet 30% · Missing helmet 25%
+                        · Vest 20% · Missing vest 20%. Check each alert. Lower
+                        thresholds can flag more false positives.
+                      </small>
+                    )}
                     {rule.profile === "sensitive" && (
                       <small>
                         Helmet 45% · Missing helmet 35% · Vest 25% · Missing
@@ -423,7 +430,7 @@ export function Zones({
                     {(["confidence", "confirm", "clear", "grace"] as const).map(
                       (k, i) =>
                         k === "confidence" &&
-                        rule.profile === "sensitive" ? null : (
+                        rule.profile !== "manual" ? null : (
                           <label key={k}>
                             {
                               [

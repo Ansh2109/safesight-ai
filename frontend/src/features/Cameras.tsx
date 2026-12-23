@@ -17,9 +17,10 @@ import { Button } from "../components/ui/Button";
 import { CameraStream } from "../components/CameraStream";
 import { base } from "../services/api";
 import { Recent, when } from "./Incidents";
+import { ActivitySummary } from "./ActivitySummary";
 type PPE = { state: string; reason: string; confidence: number };
 type Analysis = {
-  profile?: "manual" | "sensitive";
+  profile?: "manual" | "sensitive" | "balanced";
   model: string;
   state: string;
   warning?: string;
@@ -37,6 +38,7 @@ type Analysis = {
   frame?: number;
   pending?: number;
   skipped?: number;
+  processed_ms?: number;
 };
 export type CameraInfo = {
   ai?: Analysis;
@@ -64,11 +66,13 @@ export type CameraInfo = {
 };
 type Run = (path: string, data?: unknown, method?: string) => Promise<boolean>;
 export function Monitor({
+  cameras,
   cam,
   online,
   edit,
   run,
 }: {
+  cameras: CameraInfo[];
   cam: CameraInfo;
   online: boolean;
   edit: boolean;
@@ -250,13 +254,21 @@ export function Monitor({
               </p>
               {ai?.warning && <p className="warn">{ai.warning}</p>}
               <dl>
+                <dt>Capture to JPEG</dt>
+                <dd>
+                  {ai?.processed_ms != null ? ai.processed_ms + " ms" : "—"}
+                </dd>
+                <dt>Skipped frames</dt>
+                <dd>{ai?.skipped ?? "—"}</dd>
                 {ai?.profile && (
                   <>
                     <dt>Sensitivity</dt>
                     <dd>
-                      {ai.profile === "sensitive"
-                        ? "Per item"
-                        : "Single threshold"}
+                      {ai.profile === "balanced"
+                        ? "Balanced"
+                        : ai.profile === "sensitive"
+                          ? "Per item"
+                          : "Single threshold"}
                     </dd>
                   </>
                 )}
@@ -307,6 +319,7 @@ export function Monitor({
           {edit && <Recent camera={cam.id} />}
         </div>
       </section>
+      <ActivitySummary cam={cam} cameras={cameras} online={online} />
       <article className="health">
         <div className="bar">
           <h2>Camera health</h2>

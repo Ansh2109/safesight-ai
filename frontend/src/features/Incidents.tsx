@@ -28,6 +28,9 @@ type Notice = {
   priority: string;
   track: number;
   zone_name: string;
+  source?: string;
+  media_time?: number;
+  camera_name?: string;
   confirmed: number;
   created: number;
 };
@@ -61,74 +64,147 @@ type Incident = Notice & {
   }[];
   history: { seq: number; created: number; action: string; reason?: string }[];
 };
+function chime(ctx: AudioContext, volume: number) {
+  const osc = ctx.createOscillator(),
+    gain = ctx.createGain(),
+    at = ctx.currentTime;
+  osc.frequency.value = 880;
+  gain.gain.setValueAtTime((0.14 * volume) / 100, at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(at + 0.45);
+}
 export function useAlerts() {
   const [connected, set] = useState(false),
-    [alert, show] = useState<Notice>(),
-    [sound, hear] = useState(false);
-  const seq = useRef(-1),
-    audio = useRef<AudioContext | null>(null),
+    [alerts, show] = useState<Notice[]>([]),
+    [sound, hear] = useState(false),
+    [volume, adjust] = useState(55),
+    [warning, warn] = useState(""),
+    [delay, measure] = useState<number>();
+  const audio = useRef<AudioContext | null>(null),
+    level = useRef(55),
     cache = useQueryClient();
   const toggle = async () => {
+    warn("");
     if (audio.current) {
       await audio.current.close();
       audio.current = null;
       hear(false);
-    } else {
-      audio.current = new AudioContext();
-      await audio.current.resume();
+      return;
+    }
+    try {
+      const ctx = new AudioContext();
+      await ctx.resume();
+      audio.current = ctx;
       hear(true);
+      chime(ctx, level.current);
+    } catch {
+      warn("Sound unavailable. Check browser permissions.");
     }
   };
   useEffect(() => {
     let done = false,
       ws: WebSocket,
-      timer: number;
+      timer: number,
+      watch: number,
+      seq = -1,
+      attempts = 0;
     const refresh = () => {
       cache.invalidateQueries({ queryKey: ["incidents"] });
       cache.invalidateQueries({ queryKey: ["summary"] });
     };
-    const open = () => {
-      ws = new WebSocket(
-        "ws://" + location.host + base + "/ws/events?after=" + seq.current,
+    const receive = (item: Notice) => {
+      const now = Date.now(),
+        change = acceptChange(seq, item, now);
+      if (!change || done) return;
+      seq = change.next;
+      refresh();
+      if (["acknowledged", "RESOLVED", "CLOSED"].includes(item.action)) {
+        show((list) => list.filter((old) => old.incident !== item.incident));
+      }
+      if (!change.notify) return;
+      measure(Math.max(0, Math.round(now - item.created * 1000)));
+      show((list) =>
+        [item, ...list.filter((old) => old.incident !== item.incident)].slice(
+          0,
+          8,
+        ),
       );
+      if (audio.current && change.sound && item.source !== "file")
+        chime(audio.current, level.current);
+    };
+    const open = async () => {
+      if (done) return;
+      if (seq >= 0) {
+        try {
+          const gap = await api<{ items: Notice[]; cursor: number }>(
+            "/events?after=" + seq,
+          );
+          if (gap.cursor < seq) seq = gap.cursor;
+          gap.items.forEach(receive);
+        } catch {
+          /* A failed REST catch-up can resume over the socket. */
+        }
+      }
+      if (done) return;
+      ws = new WebSocket(
+        (location.protocol === "https:" ? "wss://" : "ws://") +
+          location.host +
+          base +
+          "/ws/events?after=" +
+          seq,
+      );
+      const heartbeat = () => {
+        clearTimeout(watch);
+        watch = window.setTimeout(() => ws.close(), 16000);
+      };
+      heartbeat();
       ws.onmessage = (event) => {
+        if (done) return;
+        heartbeat();
         const item = JSON.parse(event.data);
-        const change = acceptChange(seq.current, item, Date.now());
-        if (!change) return;
-        seq.current = change.next;
-        if ("cursor" in item) set(true);
-        refresh();
-        if (["acknowledged", "RESOLVED"].includes(item.action)) {
-          show((old) => (old?.incident === item.incident ? undefined : old));
+        if ("heartbeat" in item) return;
+        if ("cursor" in item) {
+          seq = item.cursor;
+          set(true);
+          attempts = 0;
+          refresh();
+          return;
         }
-        if (!change.notify) return;
-        show(item);
-        const a = audio.current;
-        if (a && change.sound) {
-          const o = a.createOscillator(),
-            g = a.createGain();
-          o.frequency.value = 680;
-          g.gain.setValueAtTime(0.09, a.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.4);
-          o.connect(g).connect(a.destination);
-          o.start();
-          o.stop(a.currentTime + 0.42);
-        }
+        receive(item);
       };
       ws.onclose = () => {
+        clearTimeout(watch);
+        if (done) return;
         set(false);
-        if (!done) timer = window.setTimeout(open, 1800);
+        timer = window.setTimeout(open, Math.min(8000, 500 * 2 ** attempts++));
       };
     };
-    open();
+    void open();
     return () => {
       done = true;
       clearTimeout(timer);
-      ws.close();
+      clearTimeout(watch);
+      ws?.close();
       audio.current?.close();
     };
   }, [cache]);
-  return { connected, alert, dismiss: () => show(undefined), sound, toggle };
+  return {
+    connected,
+    alert: alerts[0] as Notice | undefined,
+    count: alerts.length,
+    dismiss: () => show((list) => list.slice(1)),
+    sound,
+    toggle,
+    volume,
+    warning,
+    delay,
+    adjust: (v: number) => {
+      level.current = v;
+      adjust(v);
+    },
+  };
 }
 export function NoticeBar({
   live,
@@ -137,48 +213,67 @@ export function NoticeBar({
   live: ReturnType<typeof useAlerts>;
   edit: boolean;
 }) {
+  const item = live.alert;
+  if (!item) return null;
   return (
-    <>
-      {live.alert && (
-        <div className="notice">
-          <TriangleAlert />
-          <div>
-            <strong>
-              {live.alert.action === "reminder" ? "Reminder · " : ""}
-              {live.alert.category}
-            </strong>{" "}
-            · Worker #{live.alert.track} · {live.alert.zone_name} ·{" "}
-            {when(live.alert.confirmed)} IST
-          </div>
-          {edit && (
-            <Link
-              to={"/incidents/" + live.alert.incident}
-              onClick={live.dismiss}
-            >
-              Review
-            </Link>
-          )}
-          <button title="Dismiss" onClick={live.dismiss}>
-            <X />
-          </button>
-        </div>
+    <div className="notice" role="alert">
+      <TriangleAlert />
+      <div>
+        <strong>
+          {item.source === "file" ? "Recording · " : ""}
+          {item.action === "reminder" ? "Reminder · " : ""}
+          {item.category}
+        </strong>{" "}
+        · Worker #{item.track} · {item.camera_name} · {item.zone_name}
+        <p>
+          {item.priority} priority · {when(item.confirmed)} IST{" "}
+          {live.count > 1 && " · " + (live.count - 1) + " more"}
+        </p>
+      </div>
+      {edit && (
+        <Link to={"/incidents/" + item.incident} onClick={live.dismiss}>
+          Review
+        </Link>
       )}
-    </>
+      <button title="Dismiss" onClick={live.dismiss}>
+        <X />
+      </button>
+    </div>
   );
 }
 export function AlertStatus({ live }: { live: ReturnType<typeof useAlerts> }) {
   return (
     <>
-      <span className={live.connected ? "ok" : "warn"}>
+      <span
+        className={live.connected ? "ok" : "warn"}
+        title={
+          live.delay == null
+            ? "Waiting for first alert"
+            : "Last event to browser " + live.delay + " ms"
+        }
+      >
         <BellRing />
         {live.connected ? "Alerts online" : "Reconnecting"}
       </span>
+      {live.sound && (
+        <input
+          aria-label="Alert volume"
+          type="range"
+          min="1"
+          max="100"
+          value={live.volume}
+          style={{ width: 74, margin: 0 }}
+          onChange={(e) => live.adjust(+e.target.value)}
+        />
+      )}
       <button
         onClick={live.toggle}
+        aria-pressed={live.sound}
         title={live.sound ? "Mute alerts" : "Enable alert sound"}
       >
         {live.sound ? <Volume2 /> : <VolumeX />}
       </button>
+      {live.warning && <small role="alert">{live.warning}</small>}
     </>
   );
 }

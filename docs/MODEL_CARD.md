@@ -2,6 +2,21 @@
 
 ## Local evaluation · 23 December 2026 · Pre-event
 
+### Phase 7 · Balanced profile
+
+New unsaved configurations use Balanced. Saved settings retain their profile. Select **Safety zones → Camera rules → Detection sensitivity** to change it. We compared outputs of the existing three graphs on every fourth training image (200). The new profile combines SafetyVision hardhats at 30% with ND hardhats at 65% when intersection over union with a selected SafetyVision hardhat is at most 0.30. It uses ND missing helmets at 25%, SafetyVision vests and missing vests at 20%. The same three inference passes run. Pose, visibility, conflict handling and timed confirmation still apply.
+
+On 200 previously used validation images, the following are matched boxes at IoU ≥0.50, before worker attribution. Repeat using `evaluate.py --profile balanced` and `evaluate.py --profile manual`. Timing varies by load. In the balanced run preprocessing, inference and decoding took 24.75/33.11 ms median/p95.
+
+| Item | Original matches | Balanced matches | Unmatched original → balanced | F1 original → balanced |
+|---|---:|---:|---:|---:|
+| Hardhat | 160/294 | 175/294 | 60 → 56 | .623 → .667 |
+| Missing hardhat | 51/179 | 61/179 | 12 → 17 | .421 → .475 |
+| Vest | 216/340 | 256/340 | 2 → 5 | .774 → .852 |
+| Missing vest | 48/130 | 61/130 | 5 → 13 | .525 → .598 |
+
+The new settings increase coverage and also flag more unmatched missing items. Missing helmet recall remains 34.1% and missing vest recall 46.9%. This is a reused benchmark, with no guarantee of live incident accuracy. Review each alert and check missed hazards independently.
+
 ### Phase 3 sensitivity comparison
 
 The standard setting keeps the single 45% PPE threshold on new cameras. A more sensitive setting is available in Camera rules. We examined every fourth sorted training image (200 total) at thresholds from 20% to 60% in five-point steps. We then compared both settings using the same detections on the previously used 200 validation images. Training and validation are distinct archive splits. Earlier model selection used these validation images, so these measurements cannot establish performance on unseen sites.

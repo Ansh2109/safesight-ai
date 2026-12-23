@@ -11,6 +11,11 @@ test("admin, camera configuration, rules and alert socket", async ({
   await expect(page.getByText("Alerts online")).toBeVisible();
   await expect(page.getByText("Monitoring stopped")).toBeVisible();
   await page.screenshot({ path: "../.cache/dashboard.png", fullPage: true });
+  await page.getByTitle("Enable alert sound").click();
+  await page.getByLabel("Alert volume").fill("25");
+  await expect(page.getByLabel("Alert volume")).toHaveValue("25");
+  await page.getByTitle("Mute alerts").click();
+  await expect(page.getByLabel("Alert volume")).toHaveCount(0);
   await page.getByTitle("Cameras").click();
   await page.getByText("Add camera").click();
   await page.getByLabel("name").fill("USB test");

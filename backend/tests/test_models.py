@@ -34,7 +34,7 @@ def test_ppe_confirmations_from_validation_split():
                 continue
             img = cv2.imdecode(np.frombuffer(z.read(path), np.uint8), 1)
             tracker = Tracker()
-            dets, _ = detector.predict(img)
+            dets, _ = detector.predict(img, "balanced")
             tracks = tracker.update(dets, img)
             current = rules.settings("local")
             people, obs = safety.evaluate(img, tracks, dets, [], current["policy"], tracker.visible)
@@ -57,7 +57,7 @@ def test_ppe_confirmations_from_validation_split():
             seq = 0
             while time.monotonic() - t0 < 2.5:
                 frame = (seq, time.time(), time.monotonic())
-                dets, _ = detector.predict(img)
+                dets, _ = detector.predict(img, "balanced")
                 next_tracks = tracker.update(dets, img)
                 assert set(tracks) == set(next_tracks)
                 people, obs = safety.evaluate(

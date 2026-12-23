@@ -40,6 +40,8 @@ The guided check uses `.cache\guided-<time>` with a private test database, local
 
 ## Adjusting detection sensitivity
 
+New camera policies use **Balanced**. Previously saved settings are preserved. Select the new profile under **Safety zones → Camera rules** to use both hardhat outputs. The [measurements](docs/MODEL_CARD.md) include false detections and misses. The live dashboard now shows selected-source activity, known and uncertain PPE counts and an hourly chart. Enable sound to hear a short test and adjust the volume for the current browser tab.
+
 In **Safety zones → Camera rules → Detection sensitivity**, the default is one threshold for all PPE items. **More sensitive · per item** is optional. It accepts some lower confidence boxes. On the development images it found more missing items and made more incorrect predictions. Select **Apply rules** to save the setting for that camera. An uncertain result means a person needs to check the view. See [class-by-class results](docs/MODEL_CARD.md).
 
 ## How it works

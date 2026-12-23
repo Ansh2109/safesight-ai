@@ -57,8 +57,11 @@ def prepare(img):
 def decode(output, transform, classes):
     x, y, s, w, h = transform
     raw = output[0].T
-    cls = raw[:, 4:].argmax(1)
     scores = raw[:, 4:].max(1)
+    # Most anchors are background. Only classify plausible rows.
+    keep = scores >= 0.1
+    raw, scores = raw[keep], scores[keep]
+    cls = raw[:, 4:].argmax(1)
     boxes = []
     for index, k in classes.items():
         threshold = 0.1 if k == 11 else 0.15
@@ -79,6 +82,30 @@ def decode(output, transform, classes):
             if rect[2] > rect[0] + 3 and rect[3] > rect[1] + 3:
                 boxes.append([*rect, conf[i], k])
     return np.array(boxes, dtype=np.float32).reshape(-1, 6)
+
+
+def shared_ppe(vest, helmet, transform):
+    """Use both existing hardhat outputs without a fourth network pass."""
+    primary = decode(vest, transform, {3: 3, 9: 9, 12: 12})
+    secondary = decode(helmet, transform, {0: 3, 1: 7})
+    hats = primary[(primary[:, 5] == 3) & (primary[:, 4] >= 0.30)]
+    extra = []
+    for candidate in secondary[(secondary[:, 5] == 3) & (secondary[:, 4] >= 0.65)]:
+        x, y, r, b = candidate[:4]
+        left, top, right, bottom = hats[:, :4].T
+        overlap = np.maximum(0, np.minimum(right, r) - np.maximum(left, x)) * np.maximum(
+            0, np.minimum(bottom, b) - np.maximum(top, y)
+        )
+        area = (r - x) * (b - y) + (right - left) * (bottom - top)
+        if not np.any(overlap > 0.30 * (area - overlap)):
+            extra.append(candidate)
+    return np.vstack(
+        [
+            primary,
+            secondary[secondary[:, 5] == 7],
+            np.asarray(extra, dtype=np.float32).reshape(-1, 6),
+        ]
+    )
 
 
 def people(output, transform):
@@ -221,7 +248,7 @@ class Detector:
         feeds = {"images": blob}
         return tuple(session.run(None, feeds)[0] for session in sessions)
 
-    def predict(self, img):
+    def predict(self, img, profile="manual"):
         start = time.perf_counter()
         blob, t = prepare(img)
         sessions = self.sessions
@@ -238,7 +265,11 @@ class Detector:
                     self._start_cpu(load_artifacts(), False)
             # The old frame may be stale. The caller checks its age again.
             vest, pose, helmet = self._run(self.sessions, blob)
-        boxes = np.vstack([decode(vest, t, {9: 9, 12: 12}), decode(helmet, t, {0: 3, 1: 7})])
+        boxes = (
+            shared_ppe(vest, helmet, t)
+            if profile == "balanced"
+            else np.vstack([decode(vest, t, {9: 9, 12: 12}), decode(helmet, t, {0: 3, 1: 7})])
+        )
         persons = people(pose, t)
         boxes = np.pad(boxes, ((0, 0), (0, persons.shape[1] - 6)))
         boxes = np.vstack([boxes, persons])

@@ -87,7 +87,41 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       expect(c.ai.analysis_fps).toBeGreaterThan(0);
       expect(c.ai.device).toContain("4060");
       expect(c.ai.provider).toBe("CUDA");
-      await expect(page.getByText("Single threshold")).toBeVisible();
+      const startFrame = c.ai.frame;
+      const measured = await img.evaluate(async (node: HTMLImageElement) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 80;
+        canvas.height = 45;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        const seen = new Set<number>(),
+          start = performance.now();
+        while (performance.now() - start < 5000) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          ctx.drawImage(node, 0, 0, 80, 45);
+          seen.add(
+            ctx
+              .getImageData(0, 0, 80, 45)
+              .data.reduce((h, v) => Math.imul(h ^ v, 16777619), 2166136261),
+          );
+        }
+        return {
+          distinct: seen.size,
+          fps: ((seen.size - 1) * 1000) / (performance.now() - start),
+        };
+      });
+      expect((await status()).ai.frame).toBeGreaterThan(startFrame);
+      expect(measured.distinct).toBeGreaterThan(5);
+      console.log(
+        "Five-second browser canvas sample",
+        measured,
+        c.capture_backend,
+      );
+      await expect(
+        page.getByText(
+          c.ai.profile === "balanced" ? "Balanced" : "Single threshold",
+          { exact: true },
+        ),
+      ).toBeVisible();
       await page.getByTitle("Safety zones").click();
       await page.getByText("New zone").click();
       await page.getByLabel("Zone name").fill("Test corner");

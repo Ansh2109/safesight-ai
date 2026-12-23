@@ -4,6 +4,46 @@
   gap: 14px;
   min-width: 0;
 }
+.daily {
+  margin-top: 18px;
+}
+.daily .bar {
+  padding-bottom: 6px;
+}
+.dailyMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 16px;
+  padding: 15px 20px;
+}
+.dailyMetrics strong {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.hours {
+  display: flex;
+  gap: 5px;
+  height: 65px;
+  align-items: end;
+  border-bottom: 1px solid var(--rule);
+}
+.hours i {
+  flex: 1;
+  background: #539dfa;
+  border-radius: 4px 4px 0 0;
+}
+.hourLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--soft);
+  margin-top: 6px;
+}
+.notice p {
+  font-size: 12px;
+  margin-top: 4px;
+}
 .stack p {
   overflow-wrap: anywhere;
 }

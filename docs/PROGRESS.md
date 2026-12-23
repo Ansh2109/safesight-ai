@@ -2,7 +2,9 @@
 
 ## Start here · 23 December 2026
 
-**Implemented through Phase 6.** The automated checks passed. **Physical validation is still open.** This independent pre-event build has five later phases, 7 through 11. The latest live check recorded only uncertain PPE readings. Never treat these readings as proof of safety.
+**Phase 7 · Dashboard integration tested.** This is the independent pre-event build. Physical PPE validation is still open. The latest live check recorded only uncertain PPE readings. Never treat these readings as proof of safety.
+
+23 December · Switched the first Windows camera driver to Media Foundation after a direct comparison at 720p (29.8 vs 7.5 FPS). The first full React and RTX 4060 run reached 14.9 capture and analysis FPS. The browser sampled 41 distinct frames in five seconds, about 8 FPS. This is slower than the server. Inference p50/p95 measured 32.7/46 ms. The isolated camera session stopped with 34 unknown item samples. The dashboard and two-tab alert checks passed, including a third viewer losing a WebSocket confirmation and recovering through the event API, volume controls, real daily counts, editing and review.
 
 | Check | What passed | What remains |
 |---|---|---|
@@ -86,7 +88,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 4 | Follow individual workers | **Implemented and tested offline.** Real motion, controlled overlap, resets and PPE checks. Physical checks remain. |
 | 5 | Draw and monitor restricted areas | **Live editor and recorded crossing tested.** A staged physical entry and exit remain open. |
 | 6 | Save incidents and pictures | **4/4 automated checks passed.** Evidence, review, storage errors and upgrade tested in isolated storage. |
-| 7 | Send alerts to the dashboard | **Working in tests.** Two Chrome tabs received the same event. The full live demonstration remains open. |
+| 7 | Send alerts to the dashboard | **Browser tests passed.** Real counts, alerts, configurable sound and lost-event recovery. Physical confirmation remains open. |
 | 8 | Add other camera sources | **Partial.** Local device selection exists. Network cameras and recordings remain open. |
 | 9 | Show trends and export reports | **Partial.** Analytics, CSV and PDF work. More analysis is planned. |
 | 10 | Add advanced features | **Deferred.** Replay, heatmaps and external notifications can wait. |

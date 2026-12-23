@@ -211,6 +211,7 @@ export default function Workspace({
                       </NavLink>
                     ) : (
                       <Monitor
+                        cameras={cameras}
                         key={cam.id}
                         cam={cam}
                         online={!list.isError}
