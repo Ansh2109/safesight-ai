@@ -44,6 +44,7 @@ class Zone(BaseModel):
     priority: int = Field(default=2, ge=0, le=3)
     required: list[Item] | None = None
     points: list[tuple[float, float]] = Field(min_length=3, max_length=32)
+    aspect: float | None = Field(default=None, ge=0.1, le=10)
     revision: int
 
     @model_validator(mode="after")
@@ -53,6 +54,14 @@ class Zone(BaseModel):
             raise ValueError("Use distinct points inside the view.")
         edges = list(zip(p, p[1:] + p[:1]))
         for i, (a, b) in enumerate(edges):
+            prev = p[i - 1]
+            first_edge = (prev[0] - a[0], prev[1] - a[1])
+            next_edge = (b[0] - a[0], b[1] - a[1])
+            if (
+                abs(first_edge[0] * next_edge[1] - first_edge[1] * next_edge[0]) < 1e-10
+                and np.dot(first_edge, next_edge) > 0
+            ):
+                raise ValueError("Adjacent edges must not double back.")
             for j, (c, d) in enumerate(edges):
                 if j > i + 1 and (i, j) != (0, len(p) - 1) and intersects(a, b, c, d):
                     raise ValueError("Polygon sides must not cross.")
@@ -68,11 +77,28 @@ def camera_exists(camera):
 
 @router.get("/settings")
 def settings(camera: str):
-    camera_exists(camera)
-    row = first("SELECT * FROM rules WHERE camera=:c ORDER BY revision DESC LIMIT 1", c=camera)
+    # One SQLite statement keeps the revision, rules and polygons consistent.
+    snapshot = rows(
+        """SELECT r.revision,r.policy,z.id,z.data,z.revision AS saved
+        FROM cameras c LEFT JOIN rules r ON r.camera=c.id AND
+        r.revision=(SELECT MAX(revision) FROM rules WHERE camera=c.id)
+        LEFT JOIN zones z ON z.camera=c.id AND z.archived=0
+        WHERE c.id=:c AND c.archived=0 ORDER BY z.id""",
+        c=camera,
+    )
+    if not snapshot:
+        raise HTTPException(404, "Camera unavailable.")
+    row = snapshot[0]
     return {
-        "revision": row["revision"] if row else 0,
-        "policy": json.loads(row["policy"]) if row else Policy().model_dump(),
+        "revision": row["revision"] or 0,
+        "policy": Policy.model_validate_json(row["policy"]).model_dump()
+        if row["policy"]
+        else Policy().model_dump(),
+        "zones": [
+            {**json.loads(r["data"]), "id": r["id"], "revision": r["saved"]}
+            for r in snapshot
+            if r["id"]
+        ],
     }
 
 

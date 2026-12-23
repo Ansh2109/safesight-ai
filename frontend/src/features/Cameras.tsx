@@ -23,7 +23,14 @@ type Analysis = {
   model: string;
   state: string;
   warning?: string;
-  workers?: { track: number; helmet: PPE; vest: PPE; breaches: string[] }[];
+  workers?: {
+    track: number;
+    helmet: PPE;
+    vest: PPE;
+    breaches: string[];
+    uncertain_zones: string[];
+    zones: string[];
+  }[];
   analysis_fps?: number;
   inference_ms?: number;
   device?: string;
@@ -282,8 +289,14 @@ export function Monitor({
                       </small>
                     </p>
                   ))}
-                  {w.breaches.map((z) => (
-                    <p className="bad" key={z}>
+                  {w.zones.length > 0 && <p>Inside · {w.zones.join(", ")}</p>}
+                  {w.uncertain_zones.length > 0 && (
+                    <p className="warn">
+                      Location uncertain · {w.uncertain_zones.join(", ")}
+                    </p>
+                  )}
+                  {w.breaches.map((z, i) => (
+                    <p className="bad" key={i}>
                       Entry · {z}
                     </p>
                   ))}

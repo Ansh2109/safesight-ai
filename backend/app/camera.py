@@ -54,6 +54,7 @@ class Feed:
         self.started = time.time()
         self.analyze = analyze
         self.viewers = 0
+        self.editors = 0
         self.retry_at = 0.0
         self.last_read = None
         self.backend = None
@@ -169,14 +170,18 @@ class Feed:
             self.ready.wait(0.25)
             self.ready.clear()
             frame = self.raw
-            if frame is None or self.analysis.latest() or (self.jpeg and self.jpeg[0] == frame[0]):
+            if (
+                frame is None
+                or (not self.editors and self.analysis.latest())
+                or (self.jpeg and self.jpeg[0] == frame[0])
+            ):
                 continue
             ok, data = cv2.imencode(".jpg", frame[3], [cv2.IMWRITE_JPEG_QUALITY, 82])
             if ok and self.raw is not None and frame[5] == self.sid:
                 self.jpeg = (*frame[:3], data.tobytes(), frame[5])
 
-    def latest(self):
-        image = self.analysis.latest() or self.jpeg
+    def latest(self, preview=False):
+        image = self.jpeg if preview else (self.analysis.latest() or self.jpeg)
         if (
             not image
             or self.raw is None
@@ -395,18 +400,20 @@ def snapshot(id: str, u=Depends(auth.operator)):
 
 
 @router.get("/{id}/stream")
-async def stream(id: str, request: Request):
+async def stream(id: str, request: Request, preview: bool = False):
     f = owners.get(id)
     if not f:
         raise HTTPException(409, "Start monitoring first.")
 
     async def send():
         f.viewers += 1
+        f.editors += int(preview)
         try:
             async for part in frames():
                 yield part
         finally:
             f.viewers -= 1
+            f.editors -= int(preview)
 
     async def frames():
         check = 0
@@ -416,7 +423,7 @@ async def stream(id: str, request: Request):
                 if not await asyncio.to_thread(auth.session, request.cookies.get("ss", "")):
                     return
                 check = clock() + 2
-            img = f.latest()
+            img = f.latest(preview)
             if img and (img[4], img[0]) != last:
                 last = (img[4], img[0])
                 yield (

@@ -7,11 +7,13 @@ export function CameraStream({
   camera,
   session,
   alt,
+  preview = false,
   onError,
 }: {
   camera: string;
   session: string;
   alt: string;
+  preview?: boolean;
   onError?: () => void;
 }) {
   const ref = useRef<HTMLImageElement>(null);
@@ -19,10 +21,11 @@ export function CameraStream({
     const image = ref.current!;
     const params = new URLSearchParams({
       capture: session,
+      preview: String(preview),
       stream: crypto.randomUUID(),
     });
     image.src = base + "/cameras/" + camera + "/stream?" + params;
     return () => image.removeAttribute("src");
-  }, [camera, session]);
+  }, [camera, session, preview]);
   return <img ref={ref} alt={alt} onError={onError} />;
 }

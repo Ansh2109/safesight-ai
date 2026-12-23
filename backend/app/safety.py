@@ -10,6 +10,11 @@ from .inference import MODEL
 PRIORITY = ["Low", "Medium", "High", "Critical"]
 
 
+def calibrated(zone, shape):
+    aspect = zone.get("aspect")
+    return not aspect or abs(shape[1] / shape[0] / aspect - 1) < 0.005
+
+
 def membership(rect, shape, points):
     h, w = shape[:2]
     x, y, r, b = rect
@@ -17,7 +22,11 @@ def membership(rect, shape, points):
         return "UNKNOWN"
     distance = cv2.pointPolygonTest(np.float32(points) * np.float32([w, h]), ((x + r) / 2, b), True)
     return (
-        "VIOLATION" if distance > 0 else "COMPLIANT" if distance < -0.008 * min(w, h) else "UNKNOWN"
+        "VIOLATION"
+        if distance > 1e-4
+        else "COMPLIANT"
+        if distance < -0.008 * min(w, h)
+        else "UNKNOWN"
     )
 
 
@@ -33,32 +42,52 @@ def evaluate(img, tracks, boxes, zones, p, visible=None, previous=None):
         x, y, right, b = rect
         feet, head, torso = (visible or {}).get(track, [True, True, True])[:3]
         inside = []
-        uncertain = False
+        uncertain = []
         breaches = []
         for z in zones:
-            state = membership(rect, img.shape, z["points"]) if score >= 0.4 and feet else "UNKNOWN"
+            state = (
+                membership(rect, img.shape, z["points"])
+                if score >= 0.4 and feet and calibrated(z, img.shape)
+                else "UNKNOWN"
+            )
             if state == "VIOLATION":
                 inside.append(z)
-            if state == "UNKNOWN" and z["required"] is not None:
-                uncertain = True
+            if state == "UNKNOWN":
+                uncertain.append(z)
             if z["restricted"]:
                 if state == "VIOLATION":
                     breaches.append(z["name"])
                 observations[track, "Restricted entry", z["id"]] = (state, score, z)
         worker = {"track": track, "score": round(score, 3), "rect": rect, "breaches": breaches}
+        worker["uncertain_zones"] = [z["name"] for z in uncertain]
+        worker["zones"] = [z["name"] for z in inside]
+        worker["floor"] = (
+            [(x + right) / 2, b]
+            if feet
+            and score >= 0.4
+            and x > 1
+            and right < width - 1
+            and b < img.shape[0] - 4
+            and b - y >= 65
+            else None
+        )
         for kind in ["helmet", "vest"]:
             needed = [
                 z
                 for z in inside
                 if kind in (p["required"] if z["required"] is None else z["required"])
             ]
-            zone = needed[0] if needed else {}
+            zone = {**needed[0], "contributors": [z["id"] for z in needed]} if needed else {}
             required = bool(needed) if inside else kind in p["required"]
+            ambiguous_rule = not needed and any(
+                (kind in (p["required"] if z["required"] is None else z["required"])) != required
+                for z in uncertain
+            )
             choices = matches.get((track, kind), {})
             state, conf = "UNKNOWN", 0
             box = None
             reason = "No reliable evidence"
-            if uncertain:
+            if ambiguous_rule:
                 reason = "Zone uncertain"
             elif not required:
                 state, reason = "EXEMPT", "Outside policy"
@@ -132,6 +161,17 @@ def annotate(img, workers, zones, stamp):
             "  ENTRY" if worker["breaches"] else ""
         )
         cv2.rectangle(image, (x, y), (r, b), color, 2)
+        if zones and worker.get("floor"):
+            floor = tuple(round(a) for a in worker["floor"])
+            cv2.circle(image, floor, 5, (10, 16, 23), -1, cv2.LINE_AA)
+            cv2.circle(
+                image,
+                floor,
+                3,
+                (36, 187, 249) if worker["uncertain_zones"] else color,
+                -1,
+                cv2.LINE_AA,
+            )
         for key, short in (("helmet", "H"), ("vest", "V")):
             item = worker[key]
             if item.get("rect") is None:

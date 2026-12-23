@@ -63,10 +63,21 @@ class Analysis:
                             self.reset()
                             tracker.reset()
                         current = settings["revision"]
-                        zones = rules.zones(self.feed.id)
+                        zones = settings["zones"]
                     refresh = clock() + 0.4
                 seq, wall, stamp, img, _, source_session = frame
                 if source_session != self.session:
+                    continue
+                if any(z["enabled"] and not safety.calibrated(z, img.shape) for z in zones):
+                    if self.prev:
+                        incidents.interrupt(self.session)
+                        self.reset()
+                        tracker.reset()
+                    self.stats = {
+                        "state": "Paused",
+                        "warning": "Camera aspect ratio changed. Check and save each affected safety zone.",
+                    }
+                    self.feed.cancel.wait(0.1)
                     continue
                 if self.prev:
                     self.skipped += max(0, seq - self.prev - 1)

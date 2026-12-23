@@ -1,3 +1,4 @@
+import { checkEditor } from "./editor";
 import { test, expect } from "@playwright/test";
 test("real webcam changes in React and releases on stop", async ({ page }) => {
   test.skip(
@@ -90,23 +91,12 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       await page.getByTitle("Safety zones").click();
       await page.getByText("New zone").click();
       await page.getByLabel("Zone name").fill("Test corner");
-      const surface = page.locator(".zoneView canvas").first();
-      await expect(surface).toBeVisible();
-      for (const [x, y] of [
-        [12, 16],
-        [70, 16],
-        [22, 75],
-      ])
-        await surface.click({ position: { x, y } });
-      await page.getByText("Save zone").click();
-      await page.getByRole("button", { name: /Test corner/ }).click();
-      page.once("dialog", (d) => d.accept());
-      await page.getByText("Delete").click();
-      await expect(page.getByText("New zone")).toBeVisible();
+      await checkEditor(page, true);
       await page.getByTitle("Live monitor").click();
       await expect.poll(async () => (await status()).viewers).toBe(1);
     }
   } finally {
+    page.on("dialog", (d) => d.accept());
     if (page.url().includes("zones"))
       await page.getByTitle("Live monitor").click();
     await page.getByText("Stop monitoring").click({ timeout: 7000 });

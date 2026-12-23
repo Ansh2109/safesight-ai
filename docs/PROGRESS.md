@@ -53,6 +53,12 @@ Both settings missed most missing items. Use human review. See the [model result
 
 23 December 2026 · Three new controlled tests passed for ByteTrack motion, brief loss, separate sessions, resets, pose coordinates, cropping, hand proximity and evidence changes. The real-model check on public stills again produced separate missing helmet and missing vest incidents. Seven track numbers appeared in at least 30 of 36 sampled frames of a public street recording. This counts repeated numbers only. Longer exploratory playback showed apparent swaps during crowding. Human-labelled tracking accuracy, real workers holding helmets and the controlled live exercise remain open.
 
+### Phase 5 · Draw and monitor zones
+
+23 December 2026 · Six new geometry and rule checks passed. On the public recording a test strip produced one entry at frame 24 and a reliable exit after the clearance interval. The first test wrongly expected the very first floor point to be clearly outside. It was close to the edge. We now require a clear outside observation before entry and after exit.
+
+The first camera attempt returned one distinct, low-light image and analysis paused. After the user adjusted the light, Chrome decoded 20 distinct 1280 × 720 frames and the RTX 4060 ran at 7.4 fps. Across 20 samples inference took 41.9/49.8 ms median/p95 and capture to JPEG took 47/63 ms. Drawing, resizing, full screen, cancelling navigation, inserting, undoing, editing and deleting worked on the real view. The app recorded 22 unknown item samples, zero known and zero incidents in the test database. Session stopped. The separate offline check initially matched both a button and a hint. It now selects the button by role.
+
 ### Whole project in order
 
 A phase is a development step. **P0** means all the features needed for the first working demonstration. Phase 1 is one part of P0.
@@ -64,7 +70,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 2 | Show the real webcam | **3/3 checks passed.** Two viewers and reopening worked on this laptop. |
 | 3 | Detect helmets and vests | **5/5 execution checks passed.** Accuracy is limited. Physical scenarios are still pending. |
 | 4 | Follow individual workers | **Implemented and tested offline.** Real motion, controlled overlap, resets and PPE checks. Physical checks remain. |
-| 5 | Draw and monitor restricted areas | **Partly verified.** Drawing worked on the webcam. A public image triggered an alert. Physical entry and exit remain to be checked. |
+| 5 | Draw and monitor restricted areas | **Live editor and recorded crossing tested.** A staged physical entry and exit remain open. |
 | 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
 | 7 | Send alerts to the dashboard | **Working in tests.** Two Chrome tabs received the same event. The full live demonstration remains open. |
 | 8 | Add other camera sources | **Partial.** Local device selection exists. Network cameras and recordings remain open. |

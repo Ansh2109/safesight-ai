@@ -4,6 +4,10 @@ This describes the local pre-event code. The longer Phase 0 requirements remain 
 
 ## Follow one frame
 
+**Tracking and zones.** [Attribution](../backend/app/association.py) checks head, wrist and torso geometry, visibility and competing matches. A short consistency check suppresses abrupt changes without filling missing observations. ByteTrack supplies a temporary number and the matched current detection supplies the floor point. Within a session, resetting the tracker after poor visibility or a policy change allocates fresh numbers. A camera reconnection starts another session.
+
+The editor requests a clean shared preview with `preview=true`. The canvas has the same aspect ratio as the image, including in full screen. The server returns the zones and camera policy in one settings read. An enabled zone saved with a camera aspect ratio pauses analysis if the ratio changes by 0.5% or more. Check and save the affected boundaries again. Old zones lack this guard until saved with a live view. A moved camera or same-aspect crop needs manual recalibration. The bottom centre is an estimate affected by perspective. Exact edges, cropped feet and a narrow outside margin remain uncertain. Applicable requirements combine by union. Highest priority then zone ID wins for each PPE item. Each restricted area is monitored independently.
+
 **23 December update.** A preview starts with `POST /api/v1/cameras/{id}/start?analyze=false`. Normal monitoring defaults to analysis enabled. Starting an active camera in a conflicting mode returns HTTP 409. Stop it before changing modes. Capture session IDs distinguish frames and stream URLs across reconnects. Preview does not load inference, run the policy or capture incident pictures. Its health endpoint reports open stream requests, which can differ from the number of people watching.
 
 Camera policy `profile` accepts `manual` (default, including previously saved policies) or `sensitive`. The latter uses separate thresholds. Only visible, unambiguous worker matches have a PPE rectangle in source coordinates. The analysis status distinguishes CUDA, CPU and explicit fallback warnings.

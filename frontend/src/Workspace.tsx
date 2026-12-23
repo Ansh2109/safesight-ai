@@ -154,21 +154,9 @@ export default function Workspace({
                     element={
                       cam ? (
                         <>
-                          <div className="title">
-                            <h1>Safety zones</h1>
-                            <select
-                              aria-label="Zone camera"
-                              value={cam.id}
-                              onChange={(e) => select(e.target.value)}
-                            >
-                              {cameras.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
                           <Zones
+                            cameras={cameras}
+                            select={select}
                             cam={cam}
                             key={cam.id}
                             admin={user.role === "ADMIN"}

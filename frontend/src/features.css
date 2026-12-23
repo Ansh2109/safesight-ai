@@ -69,7 +69,19 @@
 header span + span {
   margin-left: 12px;
 }
+.zonePanel:fullscreen {
+  overflow: auto;
+  border: none;
+  border-radius: 0;
+}
+.zonePanel .bar button {
+  color: #90c4ff;
+  font-size: 13px;
+}
 .zoneView {
+  margin-inline: auto;
+  width: 100%;
+  touch-action: none;
   position: relative;
   background: #090e18;
   display: grid;
