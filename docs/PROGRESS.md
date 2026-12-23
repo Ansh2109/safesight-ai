@@ -1,5 +1,11 @@
 # Progress and handoff
 
+## 23 December 2026 IST · Pre-event build · Phases 1 and 2
+
+Installed uv GPU and npm locks on A:. First backend pytest passed, including first-run account, login, CSRF and migration. Production React build passed. Torch 2.14.1+cu130 reported RTX 4060 Laptop GPU and CUDA 13.0. A CUDA 1024 × 1024 ones matrix product returned 1024 as expected.
+
+Implemented authenticated single-owner camera capture, local registry, shared MJPEG preview, one-frame download, health, new sessions, retries and dashboard. Playwright initially matched a caption as well as the start button. Fixed the locator. **Before detection code**, real Chrome decoded 20 distinct images from 20 samples at 1280 × 720 via the React image element. Observed capture 9.9 fps, 32 ms age on one status sample, then confirmed Stopped. This is a connectivity check, not a throughput benchmark. Run with SS_CAMERA=1 and npm.cmd run test:e2e -- webcam in frontend after building. Browser tests use separate temporary databases.
+
 **22 December 2026 IST · Independent pre-event development · Not a competition submission**
 
 The user authorised immediate development for this separate build. Git branch `pre-event` began with a dated record of existing planning work. Python 3.12.16, npm dependencies and generated locks are on A:. The React production build succeeded. The technical references remain applicable. The scheduling notes below describe the original event plan.

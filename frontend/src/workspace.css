@@ -1,0 +1,31 @@
+.shell{--side:218px;display:grid;min-height:100dvh;grid-template-columns:var(--side) minmax(0,1fr)}
+aside{position:sticky;top:0;height:100dvh;padding:22px 13px;background:#0c1523;border-right:1px solid var(--rule);display:flex;flex-direction:column}
+aside .brand{padding:0 11px}.group{font-size:10px;letter-spacing:.17em;font-weight:700;margin:44px 13px 12px}
+nav a,.who,header,footer,.bar,.actions,.title,.tiles article,.live,.bar small,header span{display:flex;align-items:center;gap:12px}
+nav a{border-radius:8px;padding:13px;margin-bottom:5px;font-weight:550;color:#aabbd1}nav a:hover,button:not(:disabled):hover,a:hover{color:white}
+nav a.active{color:#83baff;background:#142e50;box-shadow:inset 3px 0 #458ff4}
+.who{margin-top:auto;border-top:1px solid var(--rule);padding:19px 6px 0}.who div{overflow:hidden;text-overflow:ellipsis}.who small{display:block;font-size:10px;letter-spacing:.08em}.who b{background:#19375b;padding:8px 13px;border-radius:50%}.who button,header span,footer small{margin-left:auto}.who button,header button,footer{color:var(--soft)}
+header{border-bottom:1px solid var(--rule);padding:0 30px;height:66px;background:#0b1421}
+header small{border-left:1px solid var(--rule);padding-left:14px}
+header span{font-size:12px;gap:7px}
+.ok{color:var(--green)}.bad{color:#ff939d}.warn{color:var(--amber)}
+.page{max-width:1680px;padding:25px 3%;margin:auto}.title,.bar{justify-content:space-between;flex-wrap:wrap}.title{margin-bottom:23px}.title select{max-width:250px;margin:0}
+article{background:var(--panel);border:1px solid var(--rule);border-radius:13px;min-width:0;overflow:hidden}
+article+article.bar,.body+.bar{margin-top:14px}
+.tiles,.columns,.fields{display:grid;gap:16px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.tiles article{padding:17px}.tiles p{font-size:12px}.tiles strong{font-size:20px;font-variant-numeric:tabular-nums}
+.tiles svg{height:38px;width:38px;color:#74b3ff;padding:9px;background:#172d48;border-radius:10px}
+.columns{grid-template-columns:minmax(0,2.65fr) minmax(268px,1fr);align-items:start}
+.bar,.body{padding:18px 20px}.bar small{gap:4px;margin-top:3px}.bar small svg{height:14px;width:14px}.bar{border-bottom:1px solid var(--rule)}
+.screen{position:relative;aspect-ratio:16/9;background:radial-gradient(#112035,#060c14 75%);display:grid;place-items:center;text-align:center}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.screen>div>svg{width:38px;height:38px;color:#7993b2;margin:0 auto 13px}
+.screen h2{margin-bottom:6px}.live{position:absolute;top:15px;left:15px;border-radius:6px;background:#06101dda;padding:5px 10px;color:var(--green);font-size:12px;gap:6px}
+footer{padding:16px 20px;gap:18px}footer small{margin:0 auto 0 0}
+dl{display:grid;grid-template-columns:1fr auto;gap:15px;margin-top:20px;border-top:1px solid var(--rule);padding-top:20px;font-size:13px}dt{color:var(--soft)}dd{text-align:right}
+.actions{flex-wrap:wrap;gap:8px}.fields{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin-bottom:18px}.fields label::first-letter{text-transform:uppercase}
+.page>[role=alert]{padding:12px;background:#391e29;border-radius:8px;margin-bottom:20px}.page>[role=alert] button{text-decoration:underline}
+.compact{--side:72px}.compact aside :is(strong,span,small,.who div,.who b){display:none}.compact aside .brand{padding:5px;margin-bottom:28px}.compact .who button{margin:auto}
+@media(max-width:1150px){.tiles article{padding:14px}.tiles strong{font-size:17px}.tiles svg{display:none}.columns{grid-template-columns:1fr}}
+@media(max-width:850px){.shell{display:block}aside{position:static;height:auto;padding:10px 14px}.who{position:absolute;right:15px;top:3px;border:0;padding:8px}.who div,.who b,.group,header small,.compact aside{display:none}nav{display:flex;overflow:auto;margin-top:12px}nav a{padding:9px;white-space:nowrap}header{padding:0 15px;height:46px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tiles svg{display:inline}.bar{padding:14px}.page{padding:16px}.title select{max-width:100%}.screen{min-height:190px}.title{margin-bottom:15px}}
+@media(max-width:500px){.tiles svg{display:none}.tiles article{padding:10px}h1{font-size:22px}header strong{font-size:13px}.bar button{font-size:12px}}

@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from filelock import FileLock
 from sqlalchemy.exc import SQLAlchemyError
-from . import auth
+from . import auth,camera
 from .database import HOME,ROOT,migrate,engine
 
 ORIGINS={f'http://{host}:{port}' for host in ['localhost','127.0.0.1'] for port in (8000,5173,8019)}
@@ -16,15 +16,18 @@ ORIGINS={f'http://{host}:{port}' for host in ['localhost','127.0.0.1'] for port 
 async def lifespan(app):
     with FileLock(HOME/'server.lock',timeout=0):
         migrate()
+        camera.recover()
         try:
             yield
         finally:
+            camera.shutdown()
             engine.dispose()
 
 app=FastAPI(title='SafeSight AI | Pre-event development',version='0.1.0',lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','testserver'])
 prefix='/api/v1'
 app.include_router(auth.router,prefix=prefix)
+app.include_router(camera.router,prefix=prefix)
 
 @app.middleware('http')
 async def secure(request:Request,call_next):
