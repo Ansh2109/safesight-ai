@@ -1,0 +1,44 @@
+[project]
+name = "safesight-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+ "fastapi>=0.136,<1", "uvicorn>=0.41", "websockets>=15", "pydantic>=2.12,<3",
+ "sqlalchemy>=2.0,<2.2", "alembic>=1.16", "tzdata", "argon2-cffi>=25",
+ "numpy>=2.2,<3", "opencv-python==4.13.0.92", "psutil>=7", "filelock>=3.20",
+ "reportlab>=4.4", "onnx>=1.20"
+]
+
+[project.optional-dependencies]
+gpu = ["torch==2.14.1", "torchvision==0.29.1", "onnxruntime-gpu==1.30.0", "ultralytics==8.4.253", "lap>=0.5.12", "scipy>=1.15"]
+cpu = ["torch==2.14.1", "torchvision==0.29.1", "onnxruntime==1.30.0", "ultralytics==8.4.253", "lap>=0.5.12", "scipy>=1.15"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "httpx>=0.28", "ruff>=0.14"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+conflicts = [[{extra="gpu"}, {extra="cpu"}]]
+
+[tool.uv.sources]
+torch = [{index="cu130", extra="gpu"}, {index="torch-cpu",extra="cpu"}]
+torchvision = [{index="cu130", extra="gpu"}, {index="torch-cpu",extra="cpu"}]
+
+[[tool.uv.index]]
+name = "cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "torch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+markers = ["hardware: requires local webcam", "real_model: requires verified model"]
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+extend-select = ["I"]

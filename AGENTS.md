@@ -1,5 +1,9 @@
 # SafeSight AI · Working agreement
 
+## Current scope, 22 December 2026
+
+The user explicitly authorised independent pre-event development. Work on the pre-event branch now, use genuine timestamps and never represent this code or its history as a competition build. The prior restrictions below apply only to a separate competition entry. Keep pre-event code out of any competition submission. Round 1 materials are handled by the user.
+
 ## First read
 
 Read [progress](docs/PROGRESS.md), the [competition checklist](docs/COMPETITION.md), [PRD](docs/PRD.md) and [plan](docs/PLAN.md). This is SCETATHON 2.0 AH-04. Deliver genuine local webcam detection of missing helmet, missing vest and restricted entry with immediate dashboard alerts and persistent timestamped reviewable snapshots.

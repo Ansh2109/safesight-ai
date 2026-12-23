@@ -1,6 +1,8 @@
 # Progress and handoff
 
-**22 December 2026 IST • Phase 0 research and planning complete • Awaiting authorised kickoff**
+**22 December 2026 IST · Independent pre-event development · Not a competition submission**
+
+The user authorised immediate development for this separate build. Git branch `pre-event` began with a dated record of existing planning work. Python 3.12.16, npm dependencies and generated locks are on A:. The React production build succeeded. The technical references remain applicable. The scheduling notes below describe the original event plan.
 
 ## Completed
 
@@ -8,7 +10,7 @@
 - Reviewed [competition timing and template](COMPETITION.md). Captured requirements, acceptance criteria, architecture, data model, interfaces, security, milestones, risks, model candidates, external credits, practical test scenarios and demonstration sequence. [Index](../README.md).
 - Compared published model metadata, labels and interfaces. Checked published sizes and SHA-256 strings for four candidate files against the pinned Hub revision. No model bytes obtained or verified locally.
 
-## Current state
+## Phase 0 inventory before development
 
 | Area | Status |
 |---|---|
