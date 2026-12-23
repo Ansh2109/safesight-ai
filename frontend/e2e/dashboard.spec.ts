@@ -22,11 +22,20 @@ test("admin, camera configuration, rules and alert socket", async ({
   await page.getByText("Archive").last().click();
   await expect(page.getByText("USB test")).toHaveCount(0);
   await page.getByTitle("Safety zones").click();
+  await page.getByLabel("Detection sensitivity").selectOption("sensitive");
+  await expect(page.getByLabel(/PPE confidence/)).toHaveCount(0);
   await page.getByLabel(/Confirmation/).fill("1.6");
   await page.getByText("Apply rules").click();
   await expect(page.getByText("Apply rules")).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel(/Confirmation/)).toHaveValue("1.6");
+  await expect(page.getByLabel("Detection sensitivity")).toHaveValue(
+    "sensitive",
+  );
+  await page.getByLabel("Detection sensitivity").selectOption("manual");
+  await expect(page.getByLabel(/PPE confidence/)).toHaveValue("0.45");
+  await page.getByText("Apply rules").click();
+  await expect(page.getByText("Apply rules")).toHaveCount(0);
   await page.getByTitle("Incident center").click();
   await expect(page.getByText("No matching incidents.")).toBeVisible();
   await page.getByTitle("Analytics").click();

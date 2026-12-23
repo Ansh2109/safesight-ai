@@ -40,7 +40,7 @@ class Camera(BaseModel):
 
 
 class Feed:
-    def __init__(self, c):
+    def __init__(self, c, analyze=True):
         self.c = c
         self.id = c["id"]
         self.sid = uid()
@@ -52,6 +52,12 @@ class Feed:
         self.message = ""
         self.count = 0
         self.started = time.time()
+        self.analyze = analyze
+        self.viewers = 0
+        self.retry_at = 0.0
+        self.last_read = None
+        self.backend = None
+        self.reconnects = 0
         self.capture = threading.Thread(target=self.grab, daemon=True)
         self.renderer = threading.Thread(target=self.render, daemon=True)
         self.analysis = Analysis(self)
@@ -81,6 +87,7 @@ class Feed:
                 cap = cv2.VideoCapture(self.c["device"], [cv2.CAP_DSHOW, cv2.CAP_MSMF][driver % 2])
                 if not cap.isOpened():
                     raise OSError()
+                self.backend = "DirectShow" if driver % 2 == 0 else "Media Foundation"
                 cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
                 for key, k in [("width", 3), ("height", 4), ("fps", 5)]:
                     cap.set(k, self.c[key])
@@ -90,8 +97,8 @@ class Feed:
                 while not self.cancel.is_set():
                     begin = clock()
                     ok, img = cap.read()
-                    if not ok or img is None or not img.size:
-                        raise OSError()
+                    if not ok or img is None or not img.size or img.ndim != 3 or img.shape[2] != 3:
+                        raise OSError("No usable BGR frame")
                     now = clock()
                     if old is None and self.count:
                         self.new_session()
@@ -113,7 +120,9 @@ class Feed:
                         )
                     self.count += 1
                     self.times.append(now)
-                    self.raw = (self.count, time.time(), now, img, warning)
+                    self.last_read = time.time()
+                    self.retry_at = 0
+                    self.raw = (self.count, self.last_read, now, img, warning, self.sid)
                     self.ready.set()
                     self.change("Degraded" if warning else "Live", warning)
                     delay = 1
@@ -122,6 +131,7 @@ class Feed:
                 logging.getLogger(__name__).exception("Camera read failed, scheduling a retry")
                 self.raw = self.jpeg = None
                 self.times.clear()
+                self.retry_at = clock() + delay
                 self.change(
                     "Retrying", "Check Windows camera access, device index and other camera apps."
                 )
@@ -150,6 +160,7 @@ class Feed:
                 t=now,
             )
         self.sid = sid
+        self.reconnects += 1
         self.started = now
         self.count = 0
 
@@ -161,18 +172,30 @@ class Feed:
             if frame is None or self.analysis.latest() or (self.jpeg and self.jpeg[0] == frame[0]):
                 continue
             ok, data = cv2.imencode(".jpg", frame[3], [cv2.IMWRITE_JPEG_QUALITY, 82])
-            if ok:
-                self.jpeg = (*frame[:3], data.tobytes())
+            if ok and self.raw is not None and frame[5] == self.sid:
+                self.jpeg = (*frame[:3], data.tobytes(), frame[5])
 
     def latest(self):
         image = self.analysis.latest() or self.jpeg
-        return image if image and not self.cancel.is_set() and clock() - image[2] < 2 else None
+        if (
+            not image
+            or self.raw is None
+            or image[4] != self.sid
+            or self.cancel.is_set()
+            or clock() - image[2] >= 2
+        ):
+            return None
+        return image
 
     def status(self):
         img = self.latest()
         raw = self.raw
         times = list(self.times)
-        hz = round((len(times) - 1) / (times[-1] - times[0]), 1) if img and len(times) > 1 else None
+        hz = (
+            round((len(times) - 1) / (times[-1] - times[0]), 1)
+            if img and len(times) > 1 and times[-1] > times[0]
+            else None
+        )
         state = (
             "Stopping"
             if self.cancel.is_set()
@@ -185,7 +208,21 @@ class Feed:
             "message": self.message,
             "session": self.sid,
             "started": self.started,
-            "ai": self.analysis.status(),
+            "ai": self.analysis.status()
+            if self.analyze
+            else {
+                "state": "Off",
+                "model": "Preview only",
+                "warning": "No safety checks or incident recording.",
+            },
+            "analyze": self.analyze,
+            "viewers": self.viewers,
+            "capture_backend": self.backend,
+            "last_read": self.last_read,
+            "retry_in": max(0, round(self.retry_at - clock()))
+            if self.state == "Retrying"
+            else None,
+            "reconnects": self.reconnects,
             "frames": self.count,
             "capture_fps": hz,
             "age_ms": round(1000 * (clock() - img[2])) if img else None,
@@ -272,15 +309,15 @@ def archive(id: str, updated: float, u=Depends(auth.admin)):
 
 
 @router.post("/{id}/start")
-def start(id: str, u=Depends(auth.operator)):
-    return launch(id, u, True)
+def start(id: str, u=Depends(auth.operator), analyze: bool = True):
+    return launch(id, u, analyze)
 
 
 def launch(id, u, analyze):
     with lock:
         c = config(id)
         if id not in owners:
-            f = Feed(c)
+            f = Feed(c, analyze)
             with tx() as q:
                 q(
                     "INSERT INTO monitoring_sessions(id,camera,started) VALUES(:s,:id,:t)",
@@ -294,6 +331,8 @@ def launch(id, u, analyze):
             f.capture.start()
             if analyze:
                 f.analysis.thread.start()
+        elif owners[id].analyze != analyze:
+            raise HTTPException(409, "Stop the current session before changing mode.")
         return info(c)
 
 
@@ -303,6 +342,8 @@ def stop(id: str, u=Depends(auth.operator)):
         f = owners.get(id)
         if f:
             f.cancel.set()
+            f.raw = f.jpeg = None
+            f.analysis.image = None
             f.ready.set()
             f.capture.join(4)
             f.renderer.join(2)
@@ -326,7 +367,8 @@ def stop(id: str, u=Depends(auth.operator)):
 def probe(id: str, u=Depends(auth.operator)):
     with lock:
         active = id in owners
-        launch(id, u, False)
+        if not active:
+            launch(id, u, False)
         try:
             end = clock() + 6
             while clock() < end:
@@ -359,16 +401,24 @@ async def stream(id: str, request: Request):
         raise HTTPException(409, "Start monitoring first.")
 
     async def send():
+        f.viewers += 1
+        try:
+            async for part in frames():
+                yield part
+        finally:
+            f.viewers -= 1
+
+    async def frames():
         check = 0
-        last = 0
+        last = None
         while not f.cancel.is_set() and not await request.is_disconnected():
             if clock() > check:
                 if not await asyncio.to_thread(auth.session, request.cookies.get("ss", "")):
                     return
                 check = clock() + 2
             img = f.latest()
-            if img and img[0] != last:
-                last = img[0]
+            if img and (img[4], img[0]) != last:
+                last = (img[4], img[0])
                 yield (
                     b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
                     + str(len(img[3])).encode()

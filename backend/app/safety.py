@@ -15,10 +15,17 @@ ITEMS = {
 }
 
 
+# Selected on the development split. Keep existing cameras on their manual setting.
+def thresholds(policy):
+    if policy.get("profile") == "sensitive":
+        return {3: 0.45, 7: 0.35, 12: 0.25, 9: 0.30}
+    return {key: policy["confidence"] for key in ITEMS}
+
+
 def association(tracks, boxes, threshold):
     matches = {}
     for x1, y1, x2, y2, score, k, *_ in boxes:
-        if k not in ITEMS or score < threshold:
+        if k not in ITEMS or score < (threshold[k] if isinstance(threshold, dict) else threshold):
             continue
         kind, state = ITEMS[k]
         cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -48,7 +55,8 @@ def association(tracks, boxes, threshold):
             continue
         key = (candidates[0][1], kind)
         evidence = matches.setdefault(key, {})
-        evidence[state] = max(float(score), evidence.get(state, 0))
+        if state not in evidence or score > evidence[state][0]:
+            evidence[state] = (float(score), [float(v) for v in (x1, y1, x2, y2)])
     return matches
 
 
@@ -64,7 +72,7 @@ def membership(rect, shape, points):
 
 
 def evaluate(img, tracks, boxes, zones, p, visible=None):
-    matches = association(tracks, boxes, p["confidence"])
+    matches = association(tracks, boxes, thresholds(p))
     observations = {}
     workers = []
     _h, _w = img.shape[:2]
@@ -96,6 +104,7 @@ def evaluate(img, tracks, boxes, zones, p, visible=None):
             required = bool(needed) if inside else kind in p["required"]
             choices = matches.get((track, kind), {})
             state, conf = "UNKNOWN", 0
+            box = None
             reason = "No reliable evidence"
             if uncertain:
                 reason = "Zone uncertain"
@@ -108,9 +117,14 @@ def evaluate(img, tracks, boxes, zones, p, visible=None):
             elif len(choices) > 1:
                 reason = "Conflicting evidence"
             elif choices:
-                state, conf = next(iter(choices.items()))
+                state, (conf, box) = next(iter(choices.items()))
                 reason = "Explicit missing class" if state == "VIOLATION" else "Worn region"
-            worker[kind] = {"state": state, "confidence": round(conf, 3), "reason": reason}
+            worker[kind] = {
+                "state": state,
+                "confidence": round(conf, 3),
+                "reason": reason,
+                "rect": box,
+            }
             if state != "EXEMPT":
                 observations[track, "Missing " + kind, ""] = (state, conf, zone)
         workers.append(worker)
@@ -142,6 +156,17 @@ def annotate(img, workers, zones, stamp):
             "  ENTRY" if worker["breaches"] else ""
         )
         cv2.rectangle(image, (x, y), (r, b), color, 2)
+        for key, short in (("helmet", "H"), ("vest", "V")):
+            item = worker[key]
+            if item.get("rect") is None:
+                continue
+            a, c, d, e = (int(v) for v in item["rect"])
+            item_color = (83, 78, 255) if item["state"] == "VIOLATION" else (141, 210, 54)
+            cv2.rectangle(image, (a, c), (d, e), item_color, 1, cv2.LINE_AA)
+            if d - a > 55 and e - c > 20:
+                caption = f"{short} {item['confidence']:.0%}"
+                cv2.putText(image, caption, (a + 3, e - 4), 0, 0.4, (5, 9, 16), 3, cv2.LINE_AA)
+                cv2.putText(image, caption, (a + 3, e - 4), 0, 0.4, item_color, 1, cv2.LINE_AA)
         width = cv2.getTextSize(label, 0, 0.5, 1)[0][0] + 12
         left = max(0, min(x, w - width))
         top = max(y, 24)

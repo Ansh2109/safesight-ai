@@ -64,15 +64,18 @@ class Analysis:
                         current = settings["revision"]
                         zones = rules.zones(self.feed.id)
                     refresh = clock() + 0.4
-                seq, wall, stamp, img, _ = frame
+                seq, wall, stamp, img, _, source_session = frame
+                if source_session != self.session:
+                    continue
                 if self.prev:
                     self.skipped += max(0, seq - self.prev - 1)
                 self.prev = seq
                 boxes, ms = detector.predict(img)
+                current_frame = self.feed.raw
                 if (
                     self.feed.cancel.is_set()
-                    or self.feed.raw is None
-                    or self.feed.raw[4]
+                    or current_frame is None
+                    or current_frame[4]
                     or self.feed.sid != self.session
                     or clock() - stamp > 1
                 ):
@@ -105,7 +108,7 @@ class Analysis:
                 ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 84])
                 if not ok:
                     raise OSError("JPEG encoding failed")
-                self.image = (*frame[:3], jpg.tobytes())
+                self.image = (*frame[:3], jpg.tobytes(), source_session)
                 self.times.append(clock())
                 fps = (
                     round((len(self.times) - 1) / (self.times[-1] - self.times[0]), 1)
@@ -120,6 +123,7 @@ class Analysis:
                     "skipped": self.skipped,
                     "revision": current,
                     "frame": seq,
+                    "profile": settings["policy"].get("profile", "manual"),
                     "processed_ms": round(1000 * (clock() - stamp)),
                     "pending": sum("id" not in v for v in self.episodes.open.values()),
                 }
@@ -135,7 +139,13 @@ class Analysis:
 
     def latest(self):
         image = self.image
-        if image and clock() - image[2] < 1 and self.feed.state == "Live":
+        if (
+            image
+            and image[4] == self.feed.sid
+            and clock() - image[2] < 1
+            and self.feed.state == "Live"
+            and not self.feed.cancel.is_set()
+        ):
             return image
 
     def status(self):

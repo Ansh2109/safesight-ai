@@ -18,6 +18,7 @@ class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid")
     required: list[Item] = ["helmet", "vest"]
     confidence: float = Field(default=0.45, ge=0.2, le=0.95)
+    profile: Literal["manual", "sensitive"] = "manual"
     confirm: float = Field(default=1.5, ge=0.3, le=20)
     grace: float = Field(default=2, ge=1, le=15)
     clear: float = Field(default=1, ge=0.3, le=10)

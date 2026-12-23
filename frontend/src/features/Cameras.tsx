@@ -15,9 +15,10 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { base } from "../services/api";
-import { Recent } from "./Incidents";
+import { Recent, when } from "./Incidents";
 type PPE = { state: string; reason: string; confidence: number };
 type Analysis = {
+  profile?: "manual" | "sensitive";
   model: string;
   state: string;
   warning?: string;
@@ -37,6 +38,12 @@ export type CameraInfo = {
   state: string;
   message: string;
   session: string | null;
+  analyze?: boolean;
+  capture_backend?: string;
+  last_read?: number;
+  viewers?: number;
+  retry_in?: number;
+  reconnects?: number;
   size?: number[];
   capture_fps?: number;
   age_ms?: number;
@@ -67,9 +74,11 @@ export function Monitor({
     active = !!cam.session,
     fresh = online && !!cam.size && active;
   const ai = online ? cam.ai : undefined;
-  const toggle = async () => {
+  const preview = active && cam.analyze === false;
+  const toggle = async (analyze = true) => {
     set(true);
-    await run(path + (active ? "/stop" : "/start"));
+    fail(false);
+    await run(path + (active ? "/stop" : "/start?analyze=" + analyze));
     set(false);
   };
   return (
@@ -108,30 +117,46 @@ export function Monitor({
               </small>
             </div>
             {edit && (
-              <Button
-                disabled={busy || !online}
-                variant={active ? "danger" : "primary"}
-                onClick={toggle}
-              >
-                {active ? (
-                  <>
-                    <Square />
-                    Stop monitoring
-                  </>
-                ) : (
-                  <>
-                    <Play />
-                    Start monitoring
-                  </>
+              <div className="actions">
+                {!active && (
+                  <Button
+                    disabled={busy || !online}
+                    variant="secondary"
+                    onClick={() => toggle(false)}
+                    title="Open the webcam without AI or automatic incident recording"
+                  >
+                    <Video />
+                    Preview only
+                  </Button>
                 )}
-              </Button>
+                <Button
+                  disabled={busy || !online}
+                  variant={active ? "danger" : "primary"}
+                  onClick={() => toggle()}
+                >
+                  {active ? (
+                    <>
+                      <Square />
+                      {preview ? "Stop preview" : "Stop monitoring"}
+                    </>
+                  ) : (
+                    <>
+                      <Play />
+                      Start monitoring
+                    </>
+                  )}
+                </Button>
+              </div>
             )}
           </div>
           <div className="screen" ref={box}>
             {fresh && !broken ? (
               <img
+                key={cam.session}
                 alt="Live webcam"
-                src={base + path + "/stream?v=" + retry}
+                src={
+                  base + path + "/stream?capture=" + cam.session + "&v=" + retry
+                }
                 onError={() => fail(true)}
               />
             ) : (
@@ -170,7 +195,7 @@ export function Monitor({
             {fresh && !broken && (
               <span className="live">
                 <Radio />
-                {cam.state}
+                {preview ? "Preview · AI off" : cam.state}
               </span>
             )}
           </div>
@@ -209,13 +234,25 @@ export function Monitor({
             <div className="body">
               <h3>{ai?.model ?? "Helmet & vest"}</h3>
               <p>
-                {ai?.device ??
-                  (active
-                    ? "Waiting for model"
-                    : "Start monitoring to load the model.")}
+                {preview
+                  ? "Camera only"
+                  : (ai?.device ??
+                    (active
+                      ? "Waiting for model"
+                      : "Start monitoring to load the model."))}
               </p>
               {ai?.warning && <p className="warn">{ai.warning}</p>}
               <dl>
+                {ai?.profile && (
+                  <>
+                    <dt>Sensitivity</dt>
+                    <dd>
+                      {ai.profile === "sensitive"
+                        ? "Per item"
+                        : "Single threshold"}
+                    </dd>
+                  </>
+                )}
                 <dt>Analysis rate</dt>
                 <dd>{ai?.analysis_fps ? ai.analysis_fps + " fps" : "—"}</dd>
                 <dt>Inference</dt>
@@ -278,7 +315,24 @@ export function Monitor({
             <dd>{cam.fps} fps</dd>
             <dt>Frames read</dt>
             <dd>{cam.frames ?? "—"}</dd>
+            <dt>Camera driver</dt>
+            <dd>{cam.capture_backend ?? "—"}</dd>
+            <dt>Open streams</dt>
+            <dd>{cam.viewers ?? "—"}</dd>
+            <dt>Reconnects</dt>
+            <dd>{cam.reconnects ?? "—"}</dd>
+            {cam.retry_in != null && (
+              <>
+                <dt>Next attempt</dt>
+                <dd>{cam.retry_in} s</dd>
+              </>
+            )}
           </dl>
+          {cam.last_read && (
+            <p className="mt-4">
+              Last camera frame · {when(cam.last_read)} IST
+            </p>
+          )}
         </div>
       </article>
     </>

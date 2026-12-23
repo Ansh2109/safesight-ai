@@ -2,6 +2,7 @@
 
 import ast
 import hashlib
+import logging
 import os
 import threading
 import time
@@ -109,80 +110,125 @@ def people(output, transform):
     return np.array(boxes, dtype=np.float32).reshape(-1, 9)
 
 
+def load_artifacts():
+    """Check all files before creating even the first runtime session."""
+    return (
+        verify(WEIGHTS, SHA, 17, CLASSES),
+        verify(WEIGHTS.with_name("yolov8n-pose.onnx"), POSE_SHA, 56, {0: "person"}),
+        verify(
+            WEIGHTS.with_name("nd-ppe.onnx"),
+            HELMET_SHA,
+            9,
+            {0: "hardhat", 1: "no-hardhat", 2: "vest", 3: "no-vest", 4: "person"},
+        ),
+    )
+
+
+def open_sessions(artifacts, gpu, profile):
+    import onnxruntime as ort
+
+    provider = "CUDAExecutionProvider" if gpu else "CPUExecutionProvider"
+    sessions = []
+    sample = {"images": np.zeros((1, 3, 640, 640), np.float32)}
+    for component, data in zip(("vest", "pose", "helmet"), artifacts, strict=True):
+        opt = ort.SessionOptions()
+        # CUDA handles convolution. Avoid idle CPU pools competing with capture.
+        opt.intra_op_num_threads = 1 if gpu else 4
+        opt.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        if profile:
+            opt.enable_profiling = True
+            opt.profile_file_prefix = str(ROOT / ".cache" / f"ort-{component}")
+        sess = ort.InferenceSession(data, sess_options=opt, providers=[provider])
+        sess.disable_fallback()
+        if provider not in sess.get_providers():
+            raise RuntimeError(f"{component} did not load on {provider}")
+        output = sess.run(None, sample)[0]
+        if not np.isfinite(output).all():
+            raise RuntimeError("Invalid model output")
+        sessions.append(sess)
+    return tuple(sessions)
+
+
 class Detector:
     def __init__(self, profile=False):
-        self.session = None
+        self.sessions = None
         self.status = {"model": MODEL, "device": None, "state": "Idle", "warning": ""}
         self.lock = threading.Lock()
         self.profile = profile
 
     def load(self):
         with self.lock:
-            if self.session is not None:
+            if self.sessions is not None:
                 return
             self.status.update(state="Loading", warning="")
             try:
-                data = verify(WEIGHTS, SHA, 17, CLASSES)
-                pose_data = verify(
-                    WEIGHTS.with_name("yolov8n-pose.onnx"), POSE_SHA, 56, {0: "person"}
-                )
-                helmet_data = verify(
-                    WEIGHTS.with_name("nd-ppe.onnx"), HELMET_SHA, 9, {0: "hardhat", 1: "no-hardhat"}
-                )
-                # On Windows, import torch first to locate its CUDA runtime DLLs.
+                data = load_artifacts()
+                # Windows loads the CUDA runtime supplied by torch first.
                 import torch
 
-                gpu = os.getenv("SS_DEVICE", "auto") != "cpu" and torch.cuda.is_available()
-                import onnxruntime as ort
-
-                opt = ort.SessionOptions()
-                opt.intra_op_num_threads = 4
-                opt.enable_profiling = self.profile
-                if self.profile:
-                    opt.profile_file_prefix = str(ROOT / ".cache/ort")
-                requested = (
-                    ["CUDAExecutionProvider", "CPUExecutionProvider"]
-                    if gpu
-                    else ["CPUExecutionProvider"]
-                )
-                sess = ort.InferenceSession(data, sess_options=opt, providers=requested)
-                if self.profile:
-                    opt.profile_file_prefix = str(ROOT / ".cache/ort-pose")
-                self.pose = ort.InferenceSession(pose_data, sess_options=opt, providers=requested)
-                if self.profile:
-                    opt.profile_file_prefix = str(ROOT / ".cache/ort-helmet")
-                self.helmet = ort.InferenceSession(
-                    helmet_data, sess_options=opt, providers=requested
-                )
-                cuda = all(
-                    "CUDAExecutionProvider" in r.get_providers()
-                    for r in (sess, self.pose, self.helmet)
-                )
+                force_cpu = os.getenv("SS_DEVICE", "auto") == "cpu"
+                gpu = not force_cpu and torch.cuda.is_available()
+                self._start(data, gpu, force_cpu, torch)
+            except Exception as err:
                 self.status.update(
-                    device=torch.cuda.get_device_name(0) if cuda else "CPU",
-                    warning=""
-                    if cuda or os.getenv("SS_DEVICE") == "cpu"
-                    else "CUDA unavailable. CPU fallback in use.",
-                )
-                sess.run(None, {"images": np.zeros((1, 3, 640, 640), np.float32)})
-                self.pose.run(None, {"images": np.zeros((1, 3, 640, 640), np.float32)})
-                self.helmet.run(None, {"images": np.zeros((1, 3, 640, 640), np.float32)})
-                self.session = sess
-                self.status.update(state="Ready")
-            except Exception:
-                self.status.update(
-                    state="Unavailable", warning="Check model.ps1, device profile and server log."
+                    state="Unavailable",
+                    device=None,
+                    warning="Model check failed. Verify all three ONNX files and the server log."
+                    if isinstance(err, (ValueError, OSError))
+                    else "Inference could not start. Check the device profile and server log.",
                 )
                 raise
+
+    def _start(self, artifacts, gpu, force_cpu, torch):
+        if gpu:
+            try:
+                sessions = open_sessions(artifacts, True, self.profile)
+                name = torch.cuda.get_device_name(0)
+                self.sessions = sessions
+                self.status.update(device=name, provider="CUDA", warning="", state="Ready")
+                return
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "CUDA startup failed. Retrying all graphs on CPU"
+                )
+        self._start_cpu(artifacts, force_cpu)
+
+    def _start_cpu(self, artifacts, explicit):
+        self.sessions = open_sessions(artifacts, False, self.profile)
+        self.status.update(
+            device="CPU",
+            provider="CPU",
+            state="Ready",
+            warning=""
+            if explicit
+            else "CUDA unavailable. CPU fallback in use. Analysis may be slower.",
+        )
+
+    @staticmethod
+    def _run(sessions, blob):
+        feeds = {"images": blob}
+        return tuple(session.run(None, feeds)[0] for session in sessions)
 
     def predict(self, img):
         start = time.perf_counter()
         blob, t = prepare(img)
-        out = self.session.run(None, {"images": blob})[0]
-        helmet = self.helmet.run(None, {"images": blob})[0]
-        boxes = np.vstack([decode(out, t, {9: 9, 12: 12}), decode(helmet, t, {0: 3, 1: 7})])
+        sessions = self.sessions
+        if sessions is None:
+            raise RuntimeError("Load models before calling predict")
+        try:
+            vest, pose, helmet = self._run(sessions, blob)
+        except Exception:
+            with self.lock:
+                if self.sessions is sessions:
+                    if self.status.get("provider") != "CUDA":
+                        raise
+                    logging.getLogger(__name__).exception("CUDA execution failed. Switching to CPU")
+                    self._start_cpu(load_artifacts(), False)
+            # The old frame may be stale. The caller checks its age again.
+            vest, pose, helmet = self._run(self.sessions, blob)
+        boxes = np.vstack([decode(vest, t, {9: 9, 12: 12}), decode(helmet, t, {0: 3, 1: 7})])
         boxes = np.pad(boxes, ((0, 0), (0, 3)))
-        boxes = np.vstack([boxes, people(self.pose.run(None, {"images": blob})[0], t)])
+        boxes = np.vstack([boxes, people(pose, t)])
         return boxes, round((time.perf_counter() - start) * 1000, 1)
 
 
@@ -223,9 +269,14 @@ if __name__ == "__main__":
     for i in range(5):
         dets, ms = instance.predict(im)
         print("Blank tensor smoke test", ms, "ms", len(tracker.update(dets, im)), "tracks")
-    for session in (instance.session, instance.pose, instance.helmet):
+    expected = (
+        "CPUExecutionProvider" if os.getenv("SS_DEVICE") == "cpu" else "CUDAExecutionProvider"
+    )
+    for name, session in zip(("Vest", "Pose", "Helmet"), instance.sessions, strict=True):
         trace = json.loads(Path(session.end_profiling()).read_text())
-        print(
-            "Executed providers:",
-            {node["args"]["provider"] for node in trace if "provider" in node.get("args", {})},
-        )
+        providers = {
+            node["args"]["provider"] for node in trace if "provider" in node.get("args", {})
+        }
+        print(name, "executed providers:", providers)
+        if expected not in providers:
+            raise RuntimeError(f"{name} did not run on {expected}. See device status above.")

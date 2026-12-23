@@ -43,7 +43,33 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       await expect
         .poll(async () => (await status()).ai?.state, { timeout: 55000 })
         .toBe("Running");
-      await page.waitForTimeout(4200);
+      const observed: number[] = [];
+      const captured: number[] = [];
+      const frames = new Set<number>();
+      for (let n = 0; n < 20; n++) {
+        await page.waitForTimeout(300);
+        const sample = await status();
+        if (sample.ai?.state === "Running" && !frames.has(sample.ai.frame)) {
+          frames.add(sample.ai.frame);
+          observed.push(sample.ai.inference_ms);
+          captured.push(sample.ai.processed_ms);
+        }
+      }
+      const percentiles = (values: number[]) => {
+        const sorted = values.slice().sort((a, b) => a - b);
+        return [0.5, 0.95].map(
+          (fraction) => sorted[Math.ceil(sorted.length * fraction) - 1],
+        );
+      };
+      console.log(
+        "Unique analysis samples",
+        frames.size,
+        "inference p50/p95 ms",
+        percentiles(observed),
+        "capture to JPEG p50/p95 ms",
+        percentiles(captured),
+      );
+      expect(frames.size).toBeGreaterThan(2);
       const c = await status();
       console.log(
         "Live pipeline",
@@ -59,6 +85,8 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       );
       expect(c.ai.analysis_fps).toBeGreaterThan(0);
       expect(c.ai.device).toContain("4060");
+      expect(c.ai.provider).toBe("CUDA");
+      await expect(page.getByText("Single threshold")).toBeVisible();
       await page.getByTitle("Safety zones").click();
       await page.getByText("New zone").click();
       await page.getByLabel("Zone name").fill("Test corner");
@@ -76,6 +104,7 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       await page.getByText("Delete").click();
       await expect(page.getByText("New zone")).toBeVisible();
       await page.getByTitle("Live monitor").click();
+      await expect.poll(async () => (await status()).viewers).toBe(1);
     }
   } finally {
     if (page.url().includes("zones"))

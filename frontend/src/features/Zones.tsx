@@ -20,6 +20,7 @@ type Zone = {
   camera: string;
 };
 type Policy = {
+  profile?: "manual" | "sensitive";
   confirm: number;
   clear: number;
   grace: number;
@@ -117,7 +118,14 @@ export function Zones({ cam, admin }: { cam: CameraInfo; admin: boolean }) {
         <div className="zoneView" ref={ref} style={{ height: h }}>
           {cam.size && cam.session ? (
             <img
-              src={base + "/cameras/" + cam.id + "/stream"}
+              src={
+                base +
+                "/cameras/" +
+                cam.id +
+                "/stream?capture=" +
+                cam.session +
+                "&view=zones"
+              }
               alt="Zone preview"
             />
           ) : (
@@ -299,27 +307,58 @@ export function Zones({ cam, admin }: { cam: CameraInfo; admin: boolean }) {
                     items={rule.required}
                     set={(v) => change({ ...rule, required: v })}
                   />
+                  <label>
+                    Detection sensitivity
+                    <select
+                      value={rule.profile ?? "manual"}
+                      onChange={(e) =>
+                        change({
+                          ...rule,
+                          profile:
+                            e.target.value === "sensitive"
+                              ? "sensitive"
+                              : "manual",
+                        })
+                      }
+                    >
+                      <option value="manual">
+                        Single confidence threshold
+                      </option>
+                      <option value="sensitive">
+                        More sensitive · per item
+                      </option>
+                    </select>
+                  </label>
+                  {rule.profile === "sensitive" && (
+                    <small>
+                      Helmet 45% · Missing helmet 35% · Vest 25% · Missing vest
+                      30%. Lower thresholds can increase false alerts. Check
+                      each incident.
+                    </small>
+                  )}
                   {(["confidence", "confirm", "clear", "grace"] as const).map(
-                    (k, i) => (
-                      <label key={k}>
-                        {
-                          [
-                            "PPE confidence (0.2–0.95)",
-                            "Confirmation (seconds)",
-                            "Clearance (seconds)",
-                            "Visibility grace (seconds)",
-                          ][i]
-                        }
-                        <input
-                          type="number"
-                          step=".05"
-                          value={rule[k]}
-                          onChange={(e) =>
-                            change({ ...rule, [k]: Number(e.target.value) })
+                    (k, i) =>
+                      k === "confidence" &&
+                      rule.profile === "sensitive" ? null : (
+                        <label key={k}>
+                          {
+                            [
+                              "PPE confidence (0.2–0.95)",
+                              "Confirmation (seconds)",
+                              "Clearance (seconds)",
+                              "Visibility grace (seconds)",
+                            ][i]
                           }
-                        />
-                      </label>
-                    ),
+                          <input
+                            type="number"
+                            step=".05"
+                            value={rule[k]}
+                            onChange={(e) =>
+                              change({ ...rule, [k]: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                      ),
                   )}
                   {policy && (
                     <div className="actions">

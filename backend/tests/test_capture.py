@@ -45,12 +45,61 @@ def test_failure_retries_release_and_new_session(monkeypatch):
                 break
             time.sleep(0.03)
         assert info["session"] != initial["session"]
+        assert info["reconnects"] == 1
+        assert info["last_read"] is not None
+        assert info["ai"]["state"] == "Off"
+        assert info["capture_backend"] == "Media Foundation"
         assert len(opened) == 2 and opened[0].closed
         assert info["state"] == "Degraded" and info["message"] == "Low light"
     finally:
         camera.stop("local", user)
     assert camera.stop("local", user)["state"] == "Stopped"
     assert opened[-1].closed
+
+
+def test_stale_frames_and_previous_session_are_not_served(monkeypatch):
+    monkeypatch.setattr(camera, "clock", lambda: 10)
+    feed = camera.Feed({"id": "local"})
+    feed.state = "Live"
+    feed.raw = (1, 20, 9, None, "", feed.sid)
+    feed.jpeg = (1, 20, 9, b"preview", feed.sid)
+    assert feed.latest()[3] == b"preview"
+    feed.jpeg = (1, 20, 7, b"stale", feed.sid)
+    assert feed.latest() is None
+    assert feed.status()["state"] == "Stale"
+    feed.analysis.image = (1, 20, time.monotonic(), b"annotation", "old-session")
+    feed.jpeg = (1, 20, 9, b"preview", "old-session")
+    assert feed.latest() is None
+    feed.raw = None
+    feed.jpeg = (1, 20, 9, b"late", feed.sid)
+    assert feed.latest() is None
+
+
+def test_stop_interrupts_retry_even_if_camera_never_opened(monkeypatch):
+    migrate()
+    released = []
+
+    class Blocked:
+        def isOpened(self):
+            return False
+
+        def release(self):
+            released.append(True)
+
+    monkeypatch.setattr(camera.cv2, "VideoCapture", lambda *args: Blocked())
+    user = {"login": "test"}
+    camera.launch("local", user, False)
+    try:
+        end = time.monotonic() + 2
+        while not released and time.monotonic() < end:
+            time.sleep(0.01)
+        info = camera.detail("local")
+        assert released and info["state"] == "Retrying"
+        assert info["size"] is None and info["retry_in"] is not None
+    finally:
+        camera.stop("local", user)
+    assert "local" not in camera.owners
+    assert first("SELECT COUNT(*) AS n FROM monitoring_sessions WHERE ended IS NULL")["n"] == 0
 
 
 def test_evidence_failure_keeps_incident(monkeypatch):
