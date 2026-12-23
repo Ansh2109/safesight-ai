@@ -13,8 +13,10 @@ Run one launcher at a time with the guided test closed. The normal operator data
 | [Phase 4](../Phase%204%20check.cmd) | Controlled geometry, installed ByteTrack, public PPE images and a public video | `.cache/phase4-check.log` |
 | [Phase 5](../Phase%205%20check.cmd) | Boundary, aspect ratio, overlap, recorded crossing and offline Chrome editor | `.cache/phase5-check.log` |
 | [Phase 6](../Phase%206%20check.cmd) | Timers, deduplication, storage errors, permissions, old database upgrade, Chrome review using real detections on public images | `.cache/phase6-check.log` |
+| [Phase 7](../Phase%207%20check.cmd) | Alert unit checks, build, dashboard, audio controls, recovery and evidence across three Chrome tabs | `.cache/phase7-check.log` |
+| [Phase 8](../Phase%208%20check.cmd) | FFmpeg and FFprobe on PATH, cached street clip and models. Local RTSP and MJPEG tests plus Chrome import, review and reporting | `.cache/phase8-check.log` |
 
-The Phase 4–6 launchers keep the webcam off. They require local files already cached on this laptop. On another machine, review [source and attribution](EXTERNAL_RESOURCES.md) first. The public street clip belongs at `.cache/street.webm`. [The motion test](../backend/tests/test_motion.py) verifies SHA-256 before decoding. It samples every third frame through frame 108 and uses media time. A narrow test strip was chosen on the same clip. The first sample may be uncertain. A clear outside reading, entry, one saved case and a sustained exit are required. This checks integration on recorded movement. It cannot establish industrial safety, identity accuracy, or a physical floor boundary. The timed tests with deliberate inputs stay in scratch databases.
+The Phase 4–8 launchers keep the webcam off. They require local files already cached on this laptop. On another machine, review [source and attribution](EXTERNAL_RESOURCES.md) first. The public street clip belongs at `.cache/street.webm`. [The motion test](../backend/tests/test_motion.py) verifies SHA-256 before decoding. It samples every third frame through frame 108 and uses media time. A narrow test strip was chosen on the same clip. The first sample may be uncertain. A clear outside reading, entry, one saved case and a sustained exit are required. This checks integration on recorded movement. It cannot establish industrial safety, identity accuracy, or a physical floor boundary. The timed tests with deliberate inputs stay in scratch databases.
 
 Phase 3 writes `.cache/ppe-val-sensitive.json` with matched public source coordinates, thresholds, timings and counts for both settings. The original archive and pinned hashes are listed in [credits](EXTERNAL_RESOURCES.md). To reproduce the threshold sweep on training data run `& $Python evaluate.py --split train --stride 4` in backend after sourcing the environment. The optional live test below measures capture to annotated JPEG time, excluding browser transport. It collects distinct processed frame IDs to avoid counting duplicate status samples.
 
@@ -54,13 +56,17 @@ Push-Location backend
 & $Python -m pytest -q -s tests
 Pop-Location
 Push-Location frontend
-npm.cmd run test:e2e -- evidence
+npm.cmd run test:e2e -- evidence recording
 $env:SS_CAMERA='1'
 $env:SS_ANALYSIS='1'
-npm.cmd run test:e2e -- webcam
+npm.cmd run test:e2e -- preview webcam
 Pop-Location
-Remove-Item Env:SS_CAMERA,Env:SS_ANALYSIS,Env:SS_DATASET
+Remove-Item Env:SS_CAMERA,Env:SS_ANALYSIS,Env:SS_DATASET,Env:SS_MOTION
 ```
+
+In the [recording test](../frontend/e2e/recording.spec.ts) a seven-second copy uses a large test polygon. People already inside can trigger immediate entries at 0.0 seconds. Assert media positions, stored evidence, no active cases after playback, and unchanged real-time analytics and CSV. These counts solely check data flow. The [input tests](../backend/tests/test_inputs.py) exercise temporary MP4, MOV and AVI files, validation, local H.264 over RTSP/TCP and multipart MJPEG disconnection and recovery. Only test fixtures permit loopback camera addresses. No personal camera URL or credentials are required.
+
+For a physical source check on an authorised camera, register a separate alias, then **Test**, **Open monitor** and **Preview only**. Check that the correct image changes and the displayed resolution makes sense. Interrupt only the test stream. Verify that the old image clears and a new session starts on reconnect. Stop and confirm camera release. Repeat for your own USB, RTSP and mobile hardware as available. Never publish the endpoint, login or pictures.
 
 For physical scenarios use the [guided launcher](../Guided%20check.cmd). Check the real clothing at each stage. Test a held helmet and select the extra walking stage when two consenting people are available. Never remove equipment where it is required. Keep consent, lighting, distance, evidence quality and errors local. Each stage records aggregate readings in `observations.json` including temporary track numbers, uncertain floor readings and frames with multiple people. The completed run writes case references in `incidents.json`. Compare them with the actual exercise. Do not count the prompts themselves as ground truth.
 

@@ -17,9 +17,9 @@ On 200 previously used validation images, the following are matched boxes at IoU
 
 The new settings increase coverage and also flag more unmatched missing items. Missing helmet recall remains 34.1% and missing vest recall 46.9%. This is a reused benchmark, with no guarantee of live incident accuracy. Review each alert and check missed hazards independently.
 
-### Phase 3 sensitivity comparison
+### Phase 3 sensitivity comparison · historical baseline
 
-The standard setting keeps the single 45% PPE threshold on new cameras. A more sensitive setting is available in Camera rules. We examined every fourth sorted training image (200 total) at thresholds from 20% to 60% in five-point steps. We then compared both settings using the same detections on the previously used 200 validation images. Training and validation are distinct archive splits. Earlier model selection used these validation images, so these measurements cannot establish performance on unseen sites.
+Phase 3 used a single 45% PPE threshold for new cameras. That setting remains available as the manual profile. We examined every fourth sorted training image (200 total) at thresholds from 20% to 60% in five-point steps. We then compared both settings using the same detections on the previously used 200 validation images. Training and validation are distinct archive splits. Earlier model selection used these validation images, so these measurements cannot establish performance on unseen sites.
 
 | Class | Sensitive threshold | Standard matches / labels | Sensitive matches / labels | Unmatched predictions, standard → sensitive |
 |---|---:|---:|---:|---:|

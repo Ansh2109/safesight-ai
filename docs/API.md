@@ -2,6 +2,14 @@
 
 **Target interface.** See the running [OpenAPI docs](http://127.0.0.1:8000/docs) for available HTTP routes and [implementation limits](IMPLEMENTATION.md). The pre-event service also has GET `/auth/status`, POST `/auth/setup` and WS `/ws/events?after=<cursor>`. Prefix all paths with `/api/v1`. Writes require `X-SafeSight: 1` plus the authenticated session's `X-CSRF-Token` after login. Authenticated MJPEG and WebSocket handshakes share the session cookie. Do not put credentials in query strings.
 
+## Implemented camera and dashboard changes
+
+- An admin can list `GET /inputs` for source types and keys. `POST /inputs/recording?extension=mp4` accepts the raw video as `application/octet-stream` with a valid Content-Length and returns `key` and `duration` in seconds. Supported extensions are mp4, avi and mov. The maximum body is 256 MiB.
+- Camera writes accept `source` (webcam, rtsp, http or file), `input_key` (empty for webcams), `enabled`, name, location, width, height, fps and device. Use the saved `updated` value for changes. Source type and key are fixed. Network keys are local aliases. Credentials and addresses are never accepted through the dashboard. Disabled inputs cannot start.
+- Camera status supplies `session`, `capture_fps`, `duplicates`, `uptime`, `media_time` and `duration` when applicable. Recordings report Playback, Ended or Failed. A fresh start replays from the beginning. Incident details and events include `source` and optional `media_time`. Wall time represents the analysis session.
+- `GET /analytics/overview` and reports omit playback when no camera is selected. Select a file camera by ID to include that recording only. `GET /system/metrics` requires admin. An unavailable GPU reading is null.
+- `GET /events?after=N` replays committed changes for the current session user. The browser resumes its WebSocket after the newest applied sequence and ignores duplicates. Recordings suppress audio.
+
 ## Routes and access
 
 **Pre-event updates.** GET `/settings?camera=local` includes zones and policy from one read. Save the revision from when editing started. Optional zone `aspect` records source width divided by height. The editor uses `/cameras/{id}/stream?preview=true` to avoid drawing over server overlays. Policy `cooldown` accepts 0 (off) or 5–3600 seconds. Reminders are changes on the existing incident. GET `/incidents/scopes` includes historical camera and zone choices for operators. The incident list accepts `disposition` as well as `pending`, `since` inclusive and `until` exclusive. Case detail returns `last_observed`, `resolved`, `ack_at`, `context`, `integrity` and `evidence_error`. A missing or failed-integrity snapshot returns HTTP 404. Review decision `Insufficient visibility` requires a note. Explicit closure requires a current revision and REVIEW_REQUIRED state.

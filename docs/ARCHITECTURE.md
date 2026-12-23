@@ -2,6 +2,8 @@
 
 **Reference architecture.** The [pre-event implementation map](IMPLEMENTATION.md) distinguishes working paths from design targets. One local backend owns the hardware. A browser can close without ending monitoring. A second viewer shares the existing capture, analysis and encoding.
 
+The [implemented input layer](IMPLEMENTATION.md) includes webcams, explicitly registered HTTP MJPEG and RTSP H.264 streams, and private local recordings. Only real-time sources retry on disconnect. Playback position drives episode timers in file sessions. Live sources suppress identical buffers. Both use the same tracker, geometry checks and incident storage. [Workstation limits](SECURITY.md) apply.
+
 ## System flow
 
 ```mermaid

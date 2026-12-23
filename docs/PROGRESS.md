@@ -2,15 +2,17 @@
 
 ## Start here · 23 December 2026
 
-**Phase 7 · Dashboard integration tested.** This is the independent pre-event build. Physical PPE validation is still open. The latest live check recorded only uncertain PPE readings. Never treat these readings as proof of safety.
+**Phases 7 and 8 · Dashboard and input adapters implemented.** This is the independent pre-event build. The laptop camera is verified. External camera hardware, controlled PPE and physical entry exercises remain open. See [the start guide](../README.md) and [verification steps](TESTING.md).
 
-23 December · Switched the first Windows camera driver to Media Foundation after a direct comparison at 720p (29.8 vs 7.5 FPS). The first full React and RTX 4060 run reached 14.9 capture and analysis FPS. The browser sampled 41 distinct frames in five seconds, about 8 FPS. This is slower than the server. Inference p50/p95 measured 32.7/46 ms. The isolated camera session stopped with 34 unknown item samples. The dashboard and two-tab alert checks passed, including a third viewer losing a WebSocket confirmation and recovering through the event API, volume controls, real daily counts, editing and review.
+**What happens now** · Select a source, preview it, configure zones and start analysis. Only a clear detection attached to a worker can start a PPE confirmation. Clear floor contact inside a restricted area can alert immediately. Review evidence in Incident center and check real-time totals in Analytics. Recorded footage is labelled and excluded from the combined live totals.
 
 | Check | What passed | What remains |
 |---|---|---|
 | [Phase 4 · 3/3](../Phase%204%20check.cmd) | ByteTrack, controlled PPE geometry, real models on public photographs and a moving scene | Verify actual worn and carried PPE and two moving participants. |
 | [Phase 5 · 4/4](../Phase%205%20check.cmd) | Polygon rules, recorded entry and clearance, build and offline editor. Live editing passed separately. | Walk into and out of a harmless test area on the actual webcam. |
 | [Phase 6 · 4/4](../Phase%206%20check.cmd) | Incident lifecycle, evidence, review, reminders, restart, browser integration and database upgrade | Compare staged incidents and their pictures with what happened. |
+| [Phase 7 · 3/3](../Phase%207%20check.cmd) | Dashboard counts, audio controls, alert delivery and recovery across three tabs | Validate alerts with staged live scenarios. |
+| [Phase 8 · 3/3](../Phase%208%20check.cmd) | Local RTSP and MJPEG tests, real video playback and isolated reporting | Verify an external USB camera, physical CCTV and a phone app. |
 
 ### Phase 1 step by step
 
@@ -46,7 +48,7 @@ To repeat the checks, double-click [Phase 1 check.cmd](../Phase%201%20check.cmd)
 | 4 | Repeat real detections on public images. Check that an ongoing violation creates one incident. | ✓ Passed |
 | 5 | Compare both sensitivity settings on 200 labelled validation images. | ✓ Completed |
 
-[Phase 3 check.cmd](../Phase%203%20check.cmd) uses the local public dataset with the webcam off. **Safety zones → Camera rules → Detection sensitivity** lets you try the optional per-item thresholds. The default is unchanged.
+[Phase 3 check.cmd](../Phase%203%20check.cmd) uses the local public dataset with the webcam off. **Safety zones → Camera rules → Detection sensitivity** lets you try the optional per-item thresholds. Phase 7 introduced Balanced for new configurations. This earlier comparison used the manual default.
 
 | Missing item | Default matches | More sensitive matches | Extra unmatched boxes |
 |---|---:|---:|---:|
@@ -75,6 +77,42 @@ Six new incident tests covered timed gaps, duplicate prevention, acknowledgement
 
 **Final checks.** All 34 backend tests passed with both real-input options enabled. Ruff, formatting, TypeScript, ESLint, three frontend unit checks, production build, three offline Chrome tests and all three new Windows launchers passed. The startup check and guide landing page passed without opening a camera. The production bundler warned about the main JavaScript file exceeding 500 kB. The live editor test described above preceded the Phase 6 storage and review changes. The guide now includes a held helmet and an optional two-person stage. No guided stage was run. Existing operator records were left in place. Schema 003 applies on next normal startup.
 
+### Phase 7 · Daily totals, alerts and detection changes
+
+The dashboard shows the selected camera's daily confirmations, activity by hour, unresolved reviews, known compliance and uncertain item counts. Alert audio is opt-in per tab with a volume slider. In Chrome, two tabs received the committed public-image confirmation and a third tab recovered it through REST after a deliberately interrupted WebSocket. One run measured about 19 ms from the event timestamp to browser receipt. Single samples cannot establish a delivery guarantee.
+
+Balanced combines hardhat detections from both existing PPE models. We left saved profiles unchanged. On the same 200 labelled validation images the number of missing helmet and vest boxes correctly matched went from 99 to 122 out of 309. Unmatched predictions for those classes increased from 17 to 30. Class F1 improved across all four PPE classes. These figures measure boxes before worker association or incident timing. The [model card](MODEL_CARD.md) records the confidence thresholds, false detections and misses.
+
+**Correction to the early FPS readings** · In the first Phase 7 test Media Foundation returned 29.8 buffers per second versus 7.5 for DirectShow. The app processed 14.9 frames per second but Chrome saw about 8 changes per second. A separate in-memory comparison at 20 and 30 requested FPS showed about 15 buffers and only 7.5–7.6 different pictures per second. A second comparison found about 7.6 at 480p and 7.8 at 720p. Repeated webcam buffers had inflated throughput. We kept 720p, suppressed exact live repeats before inference and now wake analysis on arrival. The monitor shows the discarded count and measures display changes separately. Device exposure settings were left alone.
+
+### Phase 8 · Local, network and recorded inputs
+
+| Input | Evidence on this laptop | Remaining check |
+|---|---|---|
+| Laptop webcam | Two independent Chrome sessions saw changing 1280 × 720 pictures, shared one capture and released it on stop. Reopening and switching between editor and monitor worked. | Test with consenting participants and known PPE. |
+| USB | Configured and archived a separate device index. | Connect a physical second camera, preview, unplug and reconnect. |
+| HTTP MJPEG | Loopback multipart stream of the public clip disconnected and recovered with a different session. | Test the approved phone or IP camera app on its LAN. |
+| RTSP | Local H.264 over TCP reached the capture owner using DESCRIBE, SETUP and PLAY. | Check the target CCTV device and supported authentication. |
+| Files | Imported MP4, AVI and MOV, tested preview, snapshot, end of file, replay and stop. Chrome ran a seven-second sample through FFmpeg, CUDA, tracking, zones and evidence. | Review site footage and permissions before use. |
+
+The recording check uses a deliberately broad test polygon. People already inside appeared on frame 1 at 0.0 seconds. The first test incorrectly required all entries to be later. The corrected check permits zero only on the first frame. One integrated run produced eight timestamped incidents while live totals stayed at one existing public-image test incident. A separate run produced nine on the same video with 15.2 analysis FPS sampled during playback. Processing and tracking can vary as frames are skipped or identities change. These events test the application. They cannot establish how many hazards or distinct people were present. The dashboard and CSV both kept playback separate.
+
+**Checks on 23 December** · Both Windows launchers passed all three steps. The frontend now loads the workspace after sign-in, bringing the initial JavaScript build below 500 kB. SS_HOME for tests pointed to temporary data on A:. Operator data stayed untouched. Back up stopped storage before a normal launch. Pending migrations through [004](DATABASE.md) run automatically.
+
+**Final regression results · 23 December, IST** · 44 backend tests, 3 frontend unit tests and 6 Chrome tests passed with the optional model, recording and real webcam checks enabled. Ruff, formatting, TypeScript, ESLint, production build, isolated startup and the guided landing page passed. The network registration wizard saved two temporary aliases offline. Backend tests covered admin-only access, missing CSRF, keeping secrets out of the decoder environment and refusing changed recordings. The final Chrome run processed the 640 × 360 public recording at a sampled 15.5 analysis FPS. The live laptop camera supplied fewer distinct images.
+
+| Final real-webcam check · Balanced, RTX 4060 | Observed |
+|---|---|
+| Capture and analysis | 7.5 FPS each at 1280 × 720. Below the 10 FPS AI target. |
+| Visible picture changes | 7.4 FPS in the dashboard and 38 different canvas samples in five seconds. Below the 15–20 FPS display target. |
+| Repeated images | 53 buffers filtered by the time of the status sample. |
+| Inference over 20 different analysis frames | 50.5 ms median, 63.5 ms p95 |
+| Capture to annotated JPEG | 63 ms median, 78 ms p95. Excludes browser transport. |
+| Live PPE evidence | 20 item samples unknown, no known readings. The pre-existing public-image test case was separate. |
+| Shutdown | All sessions closed, webcam stopped. |
+
+No controlled physical PPE or floor-crossing scenario was run. A recorded clip can check integration without establishing the accuracy of the live camera. Keep supervision in place.
+
 ### Whole project in order
 
 A phase is a development step. **P0** means all the features needed for the first working demonstration. Phase 1 is one part of P0.
@@ -89,7 +127,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 5 | Draw and monitor restricted areas | **Live editor and recorded crossing tested.** A staged physical entry and exit remain open. |
 | 6 | Save incidents and pictures | **4/4 automated checks passed.** Evidence, review, storage errors and upgrade tested in isolated storage. |
 | 7 | Send alerts to the dashboard | **Browser tests passed.** Real counts, alerts, configurable sound and lost-event recovery. Physical confirmation remains open. |
-| 8 | Add other camera sources | **Partial.** Local device selection exists. Network cameras and recordings remain open. |
+| 8 | Add other camera sources | **Implemented and tested locally.** Live webcam, recordings and loopback streams passed. External hardware remains open. |
 | 9 | Show trends and export reports | **Partial.** Analytics, CSV and PDF work. More analysis is planned. |
 | 10 | Add advanced features | **Deferred.** Replay, heatmaps and external notifications can wait. |
 | 11 | Verify the full system | **In progress.** Automated checks passed. Controlled live checks remain. |
