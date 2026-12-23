@@ -57,13 +57,14 @@ def test_duration(monkeypatch):
 
     changes = []
     monkeypatch.setattr(incidents, "confirm", record)
-    monkeypatch.setattr(incidents, "transition", lambda i, s: changes.append(s))
+    monkeypatch.setattr(incidents, "transition", lambda i, s, *args: changes.append(s))
+    monkeypatch.setattr(incidents, "observe", lambda updates, wall: None)
     engine = safety.Episodes("a", "b")
 
     def tick(now, state="VIOLATION"):
         engine.tick(
             {(1, "Missing helmet", ""): (state, 0.9, {})},
-            (0, now, now),
+            (round(10 * now), now, now),
             blank,
             {"policy": policy, "revision": 0},
         )

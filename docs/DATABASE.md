@@ -1,6 +1,8 @@
 # Database plan
 
-For actual pre-event schema, consult [001](../backend/migrations/versions/001_base.py) and [002](../backend/migrations/versions/002_safety.py). The design below includes future entities. The current SQLite file is `storage/safesight.sqlite`. Evidence status comes from the incident record and local JPEG availability. Epoch seconds store UTC timestamps.
+For the pre-event schema, consult [001](../backend/migrations/versions/001_base.py), [002](../backend/migrations/versions/002_safety.py) and [003](../backend/migrations/versions/003_episode_history.py). The design below includes future entities. SQLite stores UTC epoch seconds in `storage/safesight.sqlite`.
+
+**Migration 003.** New confirmations preserve the applied policy, contributing zone definitions, observed duration and entry contact where available. Each has a last observed violation time, separate clearance time, acknowledgement time and event reasons. Older cases retain their IDs. Missing measurements and checksums stay unknown. Existing resolutions and acknowledgement events supply historical dates where available. The partial unique index covers new active and review cases by camera, session, track, category and scope. Each restricted zone gets its own scope. The same PPE item counts once across overlapping zones. Files remain outside the web root. The list checks file presence and size. Detail and download verify recorded SHA-256. Existing files without a digest are marked unchecked. Back up stopped storage before upgrading a populated installation.
 
 Use SQLAlchemy repositories and Alembic migrations. Start with a local SQLite file outside served content. Store media on disk and controlled references in SQL. A row represents an incident, never a video frame.
 

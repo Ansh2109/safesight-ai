@@ -4,6 +4,8 @@
 
 ## Routes and access
 
+**Pre-event updates.** GET `/settings?camera=local` includes zones and policy from one read. Save the revision from when editing started. Optional zone `aspect` records source width divided by height. The editor uses `/cameras/{id}/stream?preview=true` to avoid drawing over server overlays. Policy `cooldown` accepts 0 (off) or 5–3600 seconds. Reminders are changes on the existing incident. GET `/incidents/scopes` includes historical camera and zone choices for operators. The incident list accepts `disposition` as well as `pending`, `since` inclusive and `until` exclusive. Case detail returns `last_observed`, `resolved`, `ack_at`, `context`, `integrity` and `evidence_error`. A missing or failed-integrity snapshot returns HTTP 404. Review decision `Insufficient visibility` requires a note. Explicit closure requires a current revision and REVIEW_REQUIRED state.
+
 All rights below require a matching camera grant where applicable. Admin has supervisor rights. Supervisor has viewer rights. Return only authorised resources. Generate OpenAPI from Pydantic at implementation and document the socket separately.
 
 | Operation | Relative paths | Access and behaviour |

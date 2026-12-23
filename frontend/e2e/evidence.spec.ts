@@ -56,4 +56,32 @@ test("separate public image analysis reaches two dashboards and survives refresh
   await expect(page.getByText("Reviewed validation image")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Reviewed validation image")).toBeVisible();
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+  await expect(page.getByText("Last observed")).toBeVisible();
+  await page.getByLabel("Decision").selectOption("Insufficient visibility");
+  const save = page.getByRole("button", { name: "Save review" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Notes").fill("Offline review exercise");
+  await save.click();
+  await expect(page.getByText("Offline review exercise")).toBeVisible();
+  await page.getByRole("link", { name: "All incidents" }).click();
+  await page.getByLabel("disposition").selectOption("Confirmed");
+  await expect(page.getByText("No matching incidents.")).toBeVisible();
+  await page.getByLabel("disposition").selectOption("Insufficient visibility");
+  await page
+    .getByRole("combobox", { name: "Zone", exact: true })
+    .selectOption({ label: "Validation frame" }, { timeout: 6000 });
+  await expect(page.locator("a.case").first()).toContainText(
+    "Validation frame",
+  );
+  await page.getByLabel("Through (IST)").fill("2000-01-01");
+  await expect(page.getByText("No matching incidents.")).toBeVisible();
+  await page.getByLabel("Through (IST)").clear();
+  await page.locator("a.case").first().click();
+  await page.getByLabel("Decision").selectOption("Close");
+  await page.getByLabel("Notes").fill("Closed after manual review");
+  await save.click();
+  await expect(page.getByText("Closed by operator")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Closed after manual review")).toBeVisible();
 });

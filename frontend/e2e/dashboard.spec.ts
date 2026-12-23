@@ -25,10 +25,13 @@ test("admin, camera configuration, rules and alert socket", async ({
   await page.getByLabel("Detection sensitivity").selectOption("sensitive");
   await expect(page.getByLabel(/PPE confidence/)).toHaveCount(0);
   await page.getByLabel(/Confirmation/).fill("1.6");
+  await page.getByLabel(/Reminder interval/).fill("30");
   await page.getByText("Apply rules").click();
   await expect(page.getByText("Apply rules")).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel(/Confirmation/)).toHaveValue("1.6");
+  await expect(page.getByLabel(/Reminder interval/)).toHaveValue("30");
+  await page.getByLabel(/Reminder interval/).fill("0");
   await expect(page.getByLabel("Detection sensitivity")).toHaveValue(
     "sensitive",
   );

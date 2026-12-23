@@ -57,7 +57,16 @@ def evaluate(img, tracks, boxes, zones, p, visible=None, previous=None):
             if z["restricted"]:
                 if state == "VIOLATION":
                     breaches.append(z["name"])
-                observations[track, "Restricted entry", z["id"]] = (state, score, z)
+                observations[track, "Restricted entry", z["id"]] = (
+                    state,
+                    score,
+                    {
+                        **z,
+                        "floor": [(x + right) / 2 / width, b / img.shape[0]]
+                        if state != "UNKNOWN"
+                        else None,
+                    },
+                )
         worker = {"track": track, "score": round(score, 3), "rect": rect, "breaches": breaches}
         worker["uncertain_zones"] = [z["name"] for z in uncertain]
         worker["zones"] = [z["name"] for z in inside]
@@ -198,19 +207,43 @@ class Episodes:
         self.camera, self.session = camera, session
         self.open = {}
 
+        self.last_frame = None
+
     def tick(self, obs, frame, image, settings):
         seq, wall, now = frame[:3]
+        if len(frame) > 5 and frame[5] != self.session:
+            return
+        if self.last_frame is not None and (seq <= self.last_frame[0] or now <= self.last_frame[1]):
+            return
+        self.last_frame = (seq, now)
         p = settings["policy"]
+        cooldown = p.get("cooldown", 0)
+        updates = []
+        seen = {key[0] for key in obs}
         for key in list(self.open):
             e = self.open[key]
             state = obs.get(key, ["UNKNOWN"])[0]
+            if key[0] in seen:
+                e["absent"] = 0
+            else:
+                e["absent"] = e.get("absent", 0) + 1
             if state == "UNKNOWN" or now - e["last"] > 0.8:
                 e.pop("clearing", None)
                 if "id" not in e:
                     del self.open[key]
-                elif now - e["last"] >= p["grace"]:
-                    incidents.transition(e["id"], "REVIEW_REQUIRED")
+                elif now - e["last"] >= p["grace"] and not e.get("review"):
+                    reason = (
+                        "Track lost" if key[0] not in seen else "Visibility or policy uncertain"
+                    )
+                    if state != "UNKNOWN":
+                        reason = "Observation gap"
+                    incidents.transition(e["id"], "REVIEW_REQUIRED", reason, wall)
+                    e["review"] = True
+                # Drop only the in-memory handle after ByteTrack's loss buffer.
+                # The persisted review stays open. Track numbers cannot be reused.
+                if e.get("review") and e["absent"] > 16:
                     del self.open[key]
+
         for key, (state, score, zone) in obs.items():
             if state == "UNKNOWN":
                 continue
@@ -223,16 +256,30 @@ class Episodes:
                     continue
                 e["last"] = now
                 if now - e.setdefault("clearing", now) >= p["clear"]:
-                    incidents.transition(e["id"], "RESOLVED")
+                    incidents.transition(e["id"], "RESOLVED", "Reliable clearance", wall)
                     del self.open[key]
                 continue
+            if state != "VIOLATION":
+                continue
             e = self.open.setdefault(key, {"start": now, "observed": wall})
+            if e.get("review"):
+                if incidents.transition(e["id"], "ACTIVE", "Breach visible again", wall):
+                    e.pop("review")
+                else:
+                    # An operator may have closed this case during a visibility gap.
+                    e = self.open[key] = {"start": now, "observed": wall}
             e.update(last=now)
             e.pop("clearing", None)
             track, category, _ = key
             intrusion = category == "Restricted entry"
             elapsed = now - e["start"]
-            if "id" in e or (not intrusion and elapsed < p["confirm"]):
+            if "id" in e:
+                remind = bool(cooldown and now - e["alert"] >= cooldown)
+                if remind:
+                    e["alert"] = now
+                updates.append((e["id"], remind))
+                continue
+            if not intrusion and elapsed < p["confirm"]:
                 continue
             severity = max(2 if intrusion else 1, zone.get("priority", 0))
             scope = zone.get("name", "Camera policy")
@@ -241,6 +288,7 @@ class Episodes:
                 if intrusion
                 else f"Explicit negative PPE evidence for {elapsed:.1f} s"
             )
+            e["alert"] = now
             e["id"] = incidents.confirm(
                 {
                     "camera": self.camera,
@@ -257,6 +305,17 @@ class Episodes:
                     "observed": e["observed"],
                     "confirmed": wall,
                     "frame": seq,
+                    "context": {
+                        "policy": p,
+                        "zones": [
+                            z
+                            for z in settings.get("zones", [])
+                            if z["id"] in zone.get("contributors", [zone.get("id")])
+                        ],
+                        "duration": round(elapsed, 3),
+                        "floor": zone.get("floor"),
+                    },
                 },
                 image,
             )
+        incidents.observe(updates, wall)

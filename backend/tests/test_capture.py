@@ -111,7 +111,7 @@ def test_evidence_failure_keeps_incident(monkeypatch):
             id=sid,
             now=time.time(),
         )
-    monkeypatch.setattr(incidents.cv2, "imencode", lambda *args: (False, None))
+    monkeypatch.setattr(incidents.evidence.cv2, "imencode", lambda *args: (False, None))
     id = incidents.confirm(
         {
             "camera": "local",

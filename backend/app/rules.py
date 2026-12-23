@@ -22,6 +22,13 @@ class Policy(BaseModel):
     confirm: float = Field(default=1.5, ge=0.3, le=20)
     grace: float = Field(default=2, ge=1, le=15)
     clear: float = Field(default=1, ge=0.3, le=10)
+    cooldown: int = Field(default=0, ge=0, le=3600)
+
+    @model_validator(mode="after")
+    def reminder_interval(self):
+        if 0 < self.cooldown < 5:
+            raise ValueError("Turn reminders off with 0 or use 5–3600 seconds.")
+        return self
 
 
 def intersects(a, b, c, d):

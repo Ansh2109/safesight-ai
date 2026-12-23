@@ -147,7 +147,7 @@ class Feed:
         previous = self.sid
         sid = uid()
         now = time.time()
-        incidents.interrupt(previous)
+        incidents.interrupt(previous, "Camera reconnected")
         with tx() as q:
             q(
                 "UPDATE monitoring_sessions SET ended=:t,reason='reconnect' WHERE id=:s",
@@ -354,8 +354,8 @@ def stop(id: str, u=Depends(auth.operator)):
             f.renderer.join(2)
             if f.analysis.thread.is_alive():
                 f.analysis.thread.join(2)
-            incidents.interrupt(f.sid)
-            if f.capture.is_alive() or f.renderer.is_alive():
+            incidents.interrupt(f.sid, "Monitoring stopped")
+            if f.capture.is_alive() or f.renderer.is_alive() or f.analysis.thread.is_alive():
                 raise HTTPException(503, "Device is still releasing. Retry stop.")
             with tx() as q:
                 q(
@@ -439,7 +439,7 @@ async def stream(id: str, request: Request, preview: bool = False):
 
 
 def recover():
-    incidents.interrupt()
+    incidents.interrupt(reason="Service restarted")
     with tx() as q:
         q(
             "UPDATE monitoring_sessions SET ended=:t,reason='interrupted' WHERE ended IS NULL",

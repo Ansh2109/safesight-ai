@@ -40,13 +40,13 @@ class Analysis:
             while not self.feed.cancel.is_set():
                 frame = self.feed.raw
                 if self.feed.sid != self.session:
-                    incidents.interrupt(self.session)
+                    incidents.interrupt(self.session, "Camera session changed")
                     self.session = self.feed.sid
                     self.reset()
                     tracker = Tracker()
                 if frame is None or clock() - frame[2] > 1 or frame[4]:
                     if self.prev:
-                        incidents.interrupt(self.session)
+                        incidents.interrupt(self.session, "Camera lost or degraded")
                         self.reset()
                         tracker.reset()
                     self.stats = {"state": "Paused", "warning": "Waiting for clear, fresh video."}
@@ -59,7 +59,7 @@ class Analysis:
                     settings = rules.settings(self.feed.id)
                     if settings["revision"] != current:
                         if current is not None:
-                            incidents.interrupt(self.session)
+                            incidents.interrupt(self.session, "Safety rules changed")
                             self.reset()
                             tracker.reset()
                         current = settings["revision"]
@@ -70,7 +70,7 @@ class Analysis:
                     continue
                 if any(z["enabled"] and not safety.calibrated(z, img.shape) for z in zones):
                     if self.prev:
-                        incidents.interrupt(self.session)
+                        incidents.interrupt(self.session, "Camera geometry changed")
                         self.reset()
                         tracker.reset()
                     self.stats = {
@@ -153,7 +153,10 @@ class Analysis:
                 "warning": "Analysis stopped. Check logs and restart monitoring.",
             }
         finally:
-            incidents.interrupt(self.session)
+            incidents.interrupt(
+                self.session,
+                "Monitoring stopped" if self.feed.cancel.is_set() else "Analysis failed",
+            )
 
     def latest(self):
         image = self.image

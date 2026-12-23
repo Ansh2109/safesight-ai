@@ -26,6 +26,7 @@ type Policy = {
   confirm: number;
   clear: number;
   grace: number;
+  cooldown: number;
   confidence: number;
   required: string[];
 };
@@ -446,6 +447,27 @@ export function Zones({
                           </label>
                         ),
                     )}
+                    <label>
+                      Reminder interval (seconds)
+                      <input
+                        type="number"
+                        min="0"
+                        max="3600"
+                        step="1"
+                        value={rule.cooldown}
+                        onChange={(e) =>
+                          updateRule({
+                            ...rule,
+                            cooldown: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                    <small>
+                      Use 0 for no repeats or 5–3600 seconds for reminders.
+                      Acknowledging the incident stops reminders. New incidents
+                      always alert immediately.
+                    </small>
                     {policy && (
                       <div className="actions">
                         <Button

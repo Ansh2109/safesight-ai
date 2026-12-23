@@ -36,6 +36,14 @@ type Incident = Notice & {
   camera_name: string;
   session: string;
   frame: number;
+  observed: number;
+  last_observed: number | null;
+  resolved: number | null;
+  changed: number;
+  ack_at: number | null;
+  evidence_error?: string;
+  integrity: string;
+  context?: { zones?: { id: string; name: string }[]; floor?: number[] };
   state: string;
   reason: string;
   model: string;
@@ -51,7 +59,7 @@ type Incident = Notice & {
     notes: string;
     created: number;
   }[];
-  history: Notice[];
+  history: { seq: number; created: number; action: string; reason?: string }[];
 };
 export function useAlerts() {
   const [connected, set] = useState(false),
@@ -90,6 +98,9 @@ export function useAlerts() {
         seq.current = change.next;
         if ("cursor" in item) set(true);
         refresh();
+        if (["acknowledged", "RESOLVED"].includes(item.action)) {
+          show((old) => (old?.incident === item.incident ? undefined : old));
+        }
         if (!change.notify) return;
         show(item);
         const a = audio.current;
@@ -132,8 +143,12 @@ export function NoticeBar({
         <div className="notice">
           <TriangleAlert />
           <div>
-            <strong>{live.alert.category}</strong> · Worker #{live.alert.track}{" "}
-            · {live.alert.zone_name} · {when(live.alert.confirmed)} IST
+            <strong>
+              {live.alert.action === "reminder" ? "Reminder · " : ""}
+              {live.alert.category}
+            </strong>{" "}
+            · Worker #{live.alert.track} · {live.alert.zone_name} ·{" "}
+            {when(live.alert.confirmed)} IST
           </div>
           {edit && (
             <Link
@@ -212,8 +227,30 @@ export function Recent({ camera }: { camera: string }) {
 export function Incidents() {
   const [filters, set] = useState<Record<string, string>>({}),
     [page, go] = useState(0);
+  const scope = useQuery({
+    queryKey: ["incidents", "scopes"],
+    queryFn: () =>
+      api<
+        {
+          camera: string;
+          camera_name: string;
+          zone: string | null;
+          zone_name: string;
+        }[]
+      >("/incidents/scopes"),
+  });
+  const cameras = new Map(scope.data?.map((c) => [c.camera, c.camera_name]));
+  const zones = new Map(
+    scope.data
+      ?.filter(
+        (c) => c.zone && (!filters.camera || c.camera === filters.camera),
+      )
+      .map((c) => [c.zone!, c.zone_name]),
+  );
   const params = new URLSearchParams({
-    ...filters,
+    ...Object.fromEntries(
+      Object.entries(filters).filter(([, value]) => value !== ""),
+    ),
     offset: String(page * 20),
     limit: "20",
   }).toString();
@@ -223,7 +260,7 @@ export function Incidents() {
   });
   function filter(k: string, v: string) {
     go(0);
-    set({ ...filters, [k]: v });
+    set({ ...filters, ...(k === "camera" ? { zone: "" } : {}), [k]: v });
   }
   return (
     <>
@@ -241,10 +278,65 @@ export function Incidents() {
             onChange={(e) => filter("search", e.target.value)}
           />
         </label>
+        <label>
+          Camera
+          <select
+            value={filters.camera ?? ""}
+            onChange={(e) => filter("camera", e.target.value)}
+          >
+            <option value="">All cameras</option>
+            {Array.from(cameras, ([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Zone
+          <select
+            value={filters.zone ?? ""}
+            onChange={(e) => filter("zone", e.target.value)}
+          >
+            <option value="">All zones</option>
+            {Array.from(zones, ([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {["since", "until"].map((k) => (
+          <label key={k}>
+            {k === "since" ? "From (IST)" : "Through (IST)"}
+            <input
+              type="date"
+              onChange={(e) => {
+                const day = e.target.value;
+                filter(
+                  k,
+                  day
+                    ? String(
+                        Date.parse(day + "T00:00:00+05:30") / 1000 +
+                          (k === "until" ? 86400 : 0),
+                      )
+                    : "",
+                );
+              }}
+            />
+          </label>
+        ))}
         {Object.entries({
           category: ["Restricted entry", "Missing helmet", "Missing vest"],
           state: ["ACTIVE", "REVIEW_REQUIRED", "RESOLVED", "CLOSED"],
-          priority: ["Medium", "High", "Critical"],
+          priority: ["Low", "Medium", "High", "Critical"],
+          disposition: [
+            "Confirmed",
+            "False positive",
+            "Association error",
+            "Insufficient visibility",
+            "Duplicate",
+          ],
         }).map(([k, options]) => (
           <label key={k}>
             {k}
@@ -266,6 +358,12 @@ export function Incidents() {
           </select>
         </label>
       </div>
+      {scope.isError && (
+        <p role="alert">Camera and zone filters unavailable.</p>
+      )}
+      {filters.since && filters.until && +filters.since >= +filters.until && (
+        <p role="alert">Choose an end date on or after the start.</p>
+      )}
       <article>
         {data.data?.length ? (
           data.data.map((c) => (
@@ -280,6 +378,9 @@ export function Incidents() {
                 <p>
                   {c.camera_name} / {c.zone_name}
                 </p>
+                {c.evidence === "Unavailable" && (
+                  <p className="bad">Snapshot unavailable</p>
+                )}
               </div>
               <div>
                 <strong>{c.priority}</strong>
@@ -330,6 +431,8 @@ export function Case() {
   const data = useQuery({
     queryKey: ["incidents", id],
     queryFn: () => api<Incident>(path),
+    refetchInterval: (query) =>
+      query.state.data?.state === "ACTIVE" ? 3000 : false,
   });
   const [notes, type] = useState(""),
     [decision, choose] = useState("Confirmed"),
@@ -377,7 +480,10 @@ export function Case() {
             Acknowledge
           </Button>
         ) : (
-          <p>Acknowledged by {c.ack}</p>
+          <div>
+            <p>Acknowledged by {c.ack}</p>
+            {c.ack_at && <small>{when(c.ack_at)} IST</small>}
+          </div>
         )}
       </div>
       <div className="columns">
@@ -389,7 +495,9 @@ export function Case() {
               src={base + path + "/evidence"}
             />
           ) : (
-            <div className="body bad">Snapshot unavailable</div>
+            <div className="body bad">
+              Snapshot unavailable. {c.evidence_error}
+            </div>
           )}
           <div className="body">
             <h2>{c.reason}</h2>
@@ -398,6 +506,42 @@ export function Case() {
               · Rule {c.revision} · Frame {c.frame}
             </p>
             <small>Incident {id}</small>
+            <dl className="caseFacts">
+              <dt>First observed</dt>
+              <dd>{when(c.observed)} IST</dd>
+              <dt>Confirmed</dt>
+              <dd>{when(c.confirmed)} IST</dd>
+              <dt>Last observed</dt>
+              <dd>
+                {c.last_observed
+                  ? when(c.last_observed) + " IST"
+                  : "Unavailable"}
+              </dd>
+              {c.resolved && (
+                <>
+                  <dt>Clearance confirmed</dt>
+                  <dd>{when(c.resolved)} IST</dd>
+                </>
+              )}
+              {c.state === "CLOSED" && (
+                <>
+                  <dt>Closed by operator</dt>
+                  <dd>{when(c.changed)} IST</dd>
+                </>
+              )}
+              <dt>Priority</dt>
+              <dd>{c.priority}</dd>
+              <dt>Snapshot integrity</dt>
+              <dd>{c.integrity}</dd>
+              {!!c.context?.zones?.length && (
+                <>
+                  <dt>Applied zones</dt>
+                  <dd>{c.context.zones.map((z) => z.name).join(", ")}</dd>
+                </>
+              )}
+              <dt>Camera session</dt>
+              <dd>{c.session}</dd>
+            </dl>
           </div>
         </article>
         <article className="body stack">
@@ -410,6 +554,7 @@ export function Case() {
                 "Confirmed",
                 "False positive",
                 "Association error",
+                "Insufficient visibility",
                 "Duplicate",
                 "Note",
                 ...(c.state === "REVIEW_REQUIRED" ? ["Close"] : []),
@@ -428,7 +573,19 @@ export function Case() {
             />
           </label>
           {error && <p role="alert">{error}</p>}
-          <Button disabled={busy} onClick={() => submit(false)}>
+          {decision === "Close" && (
+            <p>
+              Closing this case records an operator decision. It does not
+              confirm physical clearance.
+            </p>
+          )}
+          {decision !== "Confirmed" && (
+            <small>Add a reason in Notes before saving.</small>
+          )}
+          <Button
+            disabled={busy || (decision !== "Confirmed" && !notes.trim())}
+            onClick={() => submit(false)}
+          >
             Save review
           </Button>
           {c.reviews.map((r, i) => (
@@ -443,7 +600,8 @@ export function Case() {
           <h3>Timeline</h3>
           {c.history.map((r) => (
             <small key={r.seq}>
-              {r.action} · {when(r.created)}
+              {r.action.replaceAll("_", " ")} · {when(r.created)} IST{" "}
+              {r.reason && " · " + r.reason}
             </small>
           ))}
         </article>

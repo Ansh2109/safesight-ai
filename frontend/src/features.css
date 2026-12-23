@@ -10,6 +10,22 @@
 .stack hr {
   border-color: var(--rule);
 }
+.caseFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 18px;
+  font-size: 13px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+}
+.caseFacts dt {
+  color: #a9b8ce;
+}
+.caseFacts dd {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
 .health,
 .worker {
   margin-top: 18px;

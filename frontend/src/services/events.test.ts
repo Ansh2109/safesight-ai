@@ -16,3 +16,11 @@ it("starts from the cursor and silences delayed events", () => {
     acceptChange(4, { seq: 5, action: "reviewed", created: 19 }, 20000)?.notify,
   ).toBe(false);
 });
+it("notifies only for fresh reminders", () => {
+  expect(
+    acceptChange(1, { seq: 2, action: "reminder", created: 30 }, 31000)?.notify,
+  ).toBe(true);
+  expect(
+    acceptChange(1, { seq: 2, action: "reminder", created: 30 }, 41000)?.notify,
+  ).toBe(false);
+});
