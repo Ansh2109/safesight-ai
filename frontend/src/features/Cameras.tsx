@@ -2,15 +2,19 @@ import {useState,useRef} from 'react'
 import {Maximize,Play,Square,VideoOff,Activity,Timer,Scan,Video,Download,Plus,MapPin,Radio} from 'lucide-react'
 import {Button} from '../components/ui/Button'
 import {base} from '../services/api'
-export type CameraInfo={id:string;name:string;location:string;state:string;message:string;session:string|null;size?:number[];capture_fps?:number;age_ms?:number;frames?:number;device:number;width:number;height:number;fps:number;updated:number}
+import {Recent} from './Incidents'
+type PPE={state:string;reason:string;confidence:number}
+type Analysis={model:string;state:string;warning?:string;workers?:{track:number;helmet:PPE;vest:PPE;breaches:string[]}[];analysis_fps?:number;inference_ms?:number;device?:string;frame?:number;pending?:number;skipped?:number}
+export type CameraInfo={ai?:Analysis;id:string;name:string;location:string;state:string;message:string;session:string|null;size?:number[];capture_fps?:number;age_ms?:number;frames?:number;device:number;width:number;height:number;fps:number;updated:number}
 type Run=(path:string,data?:unknown,method?:string)=>Promise<boolean>
 export function Monitor({cam,online,edit,run}:{cam:CameraInfo;online:boolean;edit:boolean;run:Run}){
  const box=useRef<HTMLDivElement>(null),[busy,set]=useState(false),[retry,bump]=useState(0),[broken,fail]=useState(false)
  const path='/cameras/'+cam.id, active=!!cam.session,fresh=online&&!!cam.size&&active
+ const ai=online?cam.ai:undefined
  const toggle=async()=>{set(true);await run(path+(active?'/stop':'/start'));set(false)}
  return <>
  <section className="tiles">
- {[[Video,'Camera status',online?cam.state:'Offline'],[Activity,'Capture rate',fresh&&cam.capture_fps?cam.capture_fps+' fps':'—'],[Scan,'Resolution',fresh?cam.size?.join(' × '):'—'],[Timer,'Frame age',fresh?cam.age_ms+' ms':'—']].map(([Icon,text,value])=>{const Symbol=Icon as typeof Video;return <article key={String(text)}><Symbol/><div><p>{String(text)}</p><strong>{String(value)}</strong></div></article>})}
+ {[[Video,'Camera status',online?cam.state:'Offline'],[Activity,'Capture rate',fresh&&cam.capture_fps?cam.capture_fps+' fps':'—'],[Scan,'Visible workers',fresh?ai?.workers?.length??'—':'—'],[Timer,'Frame age',fresh?cam.age_ms+' ms':'—']].map(([Icon,text,value])=>{const Symbol=Icon as typeof Video;return <article key={String(text)}><Symbol/><div><p>{String(text)}</p><strong>{String(value)}</strong></div></article>})}
  </section>
  <section className="columns"><article>
  <div className="bar"><div><h2>{cam.name}</h2><small><MapPin/>{cam.location}</small></div>
@@ -19,13 +23,21 @@ export function Monitor({cam,online,edit,run}:{cam:CameraInfo;online:boolean;edi
  {fresh&&!broken?<img alt="Live webcam" src={base+path+'/stream?v='+retry} onError={()=>fail(true)}/>:<div><VideoOff/><h2>{broken?'Video interrupted':!online?'Server offline':active?cam.state:'Monitoring stopped'}</h2>
  {broken?<Button onClick={()=>{fail(false);bump(retry+1)}}>Reconnect video</Button>:<p>{cam.message||(active?'Waiting for a fresh frame…':edit?'Start monitoring to open the webcam.':'Waiting for an operator to start the camera.')}</p>}</div>}
  {fresh&&!broken&&<span className="live"><Radio/>{cam.state}</span>}</div>
- <footer><small>Device {cam.device} · Local capture</small>
+ <footer><small>{cam.size?.join(' × ')??'Local capture'} · Device {cam.device}</small>
  {fresh&&<>{edit&&<a title="Download current frame" href={base+path+'/snapshot'}><Download/></a>}<button title="Fullscreen" onClick={()=>box.current?.requestFullscreen()}><Maximize/></button></>}</footer>
- </article><article><div className="bar"><h2>Camera health</h2></div>
+ </article><div className="stack"><article><div className="bar"><h2>PPE analysis</h2><strong className={ai?.state==='Running'?'ok':'warn'}>{ai?.state??'Idle'}</strong></div>
+ <div className="body">
+ <h3>{ai?.model??'Helmet & vest'}</h3><p>{ai?.device??(active?'Waiting for model':'Start monitoring to load the model.')}</p>
+ {ai?.warning&&<p className="warn">{ai.warning}</p>}
+ <dl><dt>Analysis rate</dt><dd>{ai?.analysis_fps?ai.analysis_fps+' fps':'—'}</dd><dt>Inference</dt><dd>{ai?.inference_ms?ai.inference_ms+' ms':'—'}</dd><dt>Pending checks</dt><dd>{ai?.pending??'—'}</dd></dl>
+ {ai?.workers?.map(w=><div className="worker" key={w.track}><strong>Worker #{w.track}</strong>{(['helmet','vest'] as const).map(k=><p key={k} className={w[k].state==='VIOLATION'?'bad':w[k].state==='COMPLIANT'?'ok':'warn'}>{k} · {w[k].state} <small>{w[k].confidence?Math.round(100*w[k].confidence)+'%':w[k].reason}</small></p>)}{w.breaches.map(z=><p className="bad" key={z}>Entry · {z}</p>)}</div>)}
+ </div></article>
+ {edit&&<Recent camera={cam.id}/>}</div></section>
+ <article className="health"><div className="bar"><h2>Camera health</h2></div>
  <div className="body"><h3 className={fresh&&!cam.message?'ok':''}>{online?cam.state:'Offline'}</h3>
  <p>{cam.message||(!fresh?'No live video available.':'Receiving fresh frames.')}</p>
  <dl><dt>Target</dt><dd>{cam.width} × {cam.height}</dd><dt>Frame limit</dt><dd>{cam.fps} fps</dd><dt>Frames read</dt><dd>{cam.frames??'—'}</dd></dl></div>
- </article></section></>
+ </article></>
 }
 type Draft=Pick<CameraInfo,'name'|'device'|'location'|'width'|'height'|'fps'>&Partial<CameraInfo>
 export function CameraManager({cameras,admin,run}:{cameras:CameraInfo[];admin:boolean;run:Run}){

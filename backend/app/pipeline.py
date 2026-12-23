@@ -58,7 +58,7 @@ class Analysis:
                 boxes,ms=detector.predict(img)
                 if self.feed.cancel.is_set() or self.feed.raw is None or clock()-stamp>1:continue
                 tracks=tracker.update(boxes,img)
-                people,obs=safety.evaluate(img,tracks,boxes,zones,settings['policy'])
+                people,obs=safety.evaluate(img,tracks,boxes,zones,settings['policy'],tracker.visible)
                 label=datetime.fromtimestamp(wall,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')+'   '+self.feed.c['name']
                 image=safety.annotate(img,people,zones,label)
                 self.episodes.tick(obs,frame,image,settings)

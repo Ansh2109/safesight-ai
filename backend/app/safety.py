@@ -7,7 +7,7 @@ PRIORITY=['Low','Medium','High','Critical']
 ITEMS={3:('helmet','COMPLIANT'),7:('helmet','VIOLATION'),12:('vest','COMPLIANT'),9:('vest','VIOLATION')}
 def association(tracks,boxes,threshold):
     matches={}
-    for x1,y1,x2,y2,score,k in boxes:
+    for x1,y1,x2,y2,score,k,*_ in boxes:
         if k not in ITEMS or score<threshold:continue
         kind,state=ITEMS[k]
         cx,cy=(x1+x2)/2,(y1+y2)/2
@@ -41,7 +41,7 @@ def membership(rect,shape,points):
     distance=cv2.pointPolygonTest(np.float32(points)*np.float32([w,h]),((x+r)/2,b),True)
     return 'VIOLATION' if distance>0 else 'COMPLIANT' if distance<-.008*min(w,h) else 'UNKNOWN'
 
-def evaluate(img,tracks,boxes,zones,p):
+def evaluate(img,tracks,boxes,zones,p,visible=None):
     matches=association(tracks,boxes,p['confidence'])
     observations={}
     workers=[]
@@ -49,11 +49,12 @@ def evaluate(img,tracks,boxes,zones,p):
     zones=sorted([z for z in zones if z['enabled']],key=lambda z:(-z['priority'],z['id']))
     for track,(rect,score) in tracks.items():
         x,y,r,b=rect
+        feet,head,torso=(visible or {}).get(track,[True,True,True])
         inside=[]
         uncertain=False
         breaches=[]
         for z in zones:
-            state=membership(rect,img.shape,z['points']) if score>=.4 else 'UNKNOWN'
+            state=membership(rect,img.shape,z['points']) if score>=.4 and feet else 'UNKNOWN'
             if state=='VIOLATION':inside.append(z)
             if state=='UNKNOWN' and z['required'] is not None:uncertain=True
             if z['restricted']:
@@ -69,6 +70,7 @@ def evaluate(img,tracks,boxes,zones,p):
             reason='No reliable evidence'
             if uncertain:reason='Zone uncertain'
             elif not required:state,reason='EXEMPT','Outside policy'
+            elif not (head if kind=='helmet' else torso):reason='Body region hidden'
             elif y<=2 or x<=1 or r>=w-1 or (kind=='vest' and b-y<90):reason='Cropped or small'
             elif len(choices)>1:reason='Conflicting evidence'
             elif choices:

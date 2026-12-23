@@ -1,5 +1,11 @@
 # Progress and handoff
 
+## 23 December · Working review dashboard and model comparison
+
+React editor supports image-aligned draggable polygons, insert/remove and numeric points, policy, enablement, priority, undo and removal. Added real WebSocket reconnection, opt-in notification sound, incident search, acknowledgements, evidence and review. Chrome dashboard CRUD, session and socket check passed. The GPU webcam run with all three graphs decoded 18 distinct 720p frames in 20 samples, with 9.9 capture fps, 4.7 analysis fps and two temporary tracks in a sample during other GPU work. All 28 sampled PPE observations were unknown. Drawing, saving and deleting a real-camera test polygon passed. No live PPE violation was established.
+
+The first validation run exposed poor person detection. Compared three hashed exports over 200 public Ultralytics Construction-PPE validation images. Selected YOLOv8n Pose people, ND YOLO11s helmets and SafetyVision v2 vests. CUDA and CPU profiling confirmed all three providers on their respective runs. The separate validation-image test triggered a real detected floor point inside the test polygon. Two Chrome tabs received the alert, with one recorded event-to-browser interval of 29.6 ms. Evidence decoded, acknowledgement and review persisted through refresh. Windows logged one connection reset on browser teardown after success. This does not test actual controlled entry or measure physical-world accuracy.
+
 ## 23 December · Detector, tracking, zones and incident engine
 
 Pinned SafetyVision v2 verified by hash, graph validation and embedded labels. Real CUDA and forced CPU traces confirmed their execution providers using blank input. New migration 002 covers zones, policy revisions, incidents, reviews, samples and durable change cursor. Added per-camera tracking, exact-frame JPEG evidence and three-state PPE. Real Chrome and webcam with CUDA again decoded 20 distinct images at 1280 × 720. One status sample showed capture and analysis 9.9 fps, inference 37.9 ms and frame age 110 ms, zero tracks. Both DirectShow 20 and 30 settings delivered 9.9 fps in short direct measurements. No claim of real-person scenario validation.

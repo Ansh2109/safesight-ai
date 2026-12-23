@@ -31,8 +31,21 @@ test('real webcam changes in React and releases on stop', async({page})=>{
  console.log('Live pipeline',c.state,c.capture_fps,c.age_ms,c.ai.state,c.ai.device,c.ai.inference_ms,c.ai.analysis_fps,c.ai.frame,c.ai.workers?.length)
  expect(c.ai.analysis_fps).toBeGreaterThan(0)
  expect(c.ai.device).toContain('4060')
+ await page.getByTitle('Safety zones').click()
+ await page.getByText('New zone').click()
+ await page.getByLabel('Zone name').fill('Test corner')
+ const surface=page.locator('.zoneView canvas').first()
+ await expect(surface).toBeVisible()
+ for(const [x,y] of [[12,16],[70,16],[22,75]])await surface.click({position:{x,y}})
+ await page.getByText('Save zone').click()
+ await page.getByRole('button',{name:/Test corner/}).click()
+ page.once('dialog',d=>d.accept())
+ await page.getByText('Delete').click()
+ await expect(page.getByText('New zone')).toBeVisible()
+ await page.getByTitle('Live monitor').click()
  }
  }finally{
+ if(page.url().includes('zones'))await page.getByTitle('Live monitor').click()
  await page.getByText('Stop monitoring').click({timeout:7000})
  await expect(page.getByText('Monitoring stopped')).toBeVisible()
  }
