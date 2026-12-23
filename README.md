@@ -2,7 +2,15 @@
 
 **Independent pre-event build · 23 December 2026 · Windows · Branch `pre-event`**
 
-**Start here** · [See each phase in order](docs/PROGRESS.md) · [Check Phase 1 on this laptop](Phase%201%20check.cmd) · [Open SafeSight](SafeSight.cmd)
+**Start here** · [See each phase in order](docs/PROGRESS.md) · [Open SafeSight](SafeSight.cmd)
+
+| Windows check | What happens | Webcam |
+|---|---|---|
+| [Phase 1](Phase%201%20check.cmd) | Checks installation, accounts, database and dashboard | Off |
+| [Phase 2](Phase%202%20check.cmd) | Opens two independent browser sessions, stops and reopens the camera | On after you confirm, no AI or recording |
+| [Phase 3](Phase%203%20check.cmd) | Runs CPU and RTX checks and measures detections on local validation images | Off |
+
+Close other camera applications before Phase 2. Run one check at a time. The physical PPE exercise is a separate activity.
 
 SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-visibility vests, and watches a floor area you draw. Confirmed events produce alerts and time-stamped pictures for human review. It can miss violations or raise incorrect alerts. Never use it as a substitute for a safety officer or an interlock.
 
@@ -10,7 +18,7 @@ SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-v
 
 1. Open [SafeSight.cmd](SafeSight.cmd) in `A:\hackanthin\safesight-ai`. Leave its console open. The local page is [127.0.0.1:8000](http://127.0.0.1:8000/). Start the app once. No camera opens on sign-in.
 2. Choose your first administrator username and a password of at least ten characters. Store the password securely. This local edition has no password recovery service. There is no default password.
-3. Click **Start monitoring**. First use loads the models. Look for three independent signals. **Live** means the camera is supplying frames. **Running** means the model is processing them. **Alerts online** means this browser can receive event notifications. The speaker enables sound for this tab.
+3. Choose **Preview only** to check lighting and camera position without AI or automatic incident pictures. Click **Stop preview** when ready. Choose **Start monitoring** to load the models. **Live** means the camera supplies frames. **Running** means analysis is active. **Alerts online** means this browser can receive event notifications. The speaker enables sound for this tab.
 4. Check **Safety zones**. With the webcam running choose **New zone**, click at least three floor points, name the area and save. Use the numbered coordinate fields or drag corners. Keep the camera fixed. A changed viewpoint requires redrawing the zones. Start with a harmless test boundary.
 5. Open **Incident center** to inspect evidence, acknowledge an alert or record a decision. **Analytics** shows the ledger and lets you export PDF and CSV. Exports and manual downloads are private files. The browser controls where they go.
 6. Click **Stop monitoring** before closing the app. Closing a tab or signing out leaves the backend monitoring. Press **Ctrl+C** in its console to stop the server.
@@ -20,6 +28,10 @@ SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-v
 Run [Guided check.cmd](Guided%20check.cmd) with the main camera stopped. It opens a dedicated Chrome session on port 8019. The camera waits for **Begin camera check**. Only use consenting participants in a well-lit, safe indoor space. Have the hardhat and vest ready. The on-screen stages cover neither item, each alone, both together, entry and exit. Keep your whole body visible, including feet. The orange area is on the right of the image. Use **Stop monitoring** or close that Chrome window to end early.
 
 The guided check uses `.cache\guided-<time>` with a private test database, local incident JPEGs and after each completed stage a count file called `observations.json`. The counts reflect model output during each prompt. They do not establish what the participant actually wore. Compare the results manually. Ordinary operator records live in `storage`. These folders are excluded from Git and are readable by anyone with sufficient Windows file access. No automatic deletion or encryption is configured.
+
+## Adjusting detection sensitivity
+
+In **Safety zones → Camera rules → Detection sensitivity**, the default is one threshold for all PPE items. **More sensitive · per item** is optional. It accepts some lower confidence boxes. On the development images it found more missing items and made more incorrect predictions. Select **Apply rules** to save the setting for that camera. An uncertain result means a person needs to check the view. See [class-by-class results](docs/MODEL_CARD.md).
 
 ## How it works
 

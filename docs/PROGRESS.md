@@ -2,7 +2,7 @@
 
 ## Start here · 23 December 2026
 
-**Phase 1 is complete. All 7 foundation checks passed.** The dashboard opens, the server responds, and accounts survive a restart. The webcam stayed off during this check.
+**Phase 1 passed 7/7 foundation checks. Phase 2 passed 3/3 webcam checks. Phase 3 passed 5/5 model execution checks.** Real-world accuracy still needs work. A passed model check means the code ran and produced measurable results. It does not guarantee that every missing helmet or vest will be detected.
 
 ### Phase 1 step by step
 
@@ -18,6 +18,37 @@
 
 To repeat the checks, double-click [Phase 1 check.cmd](../Phase%201%20check.cmd) in the project folder. To use the app, open [SafeSight.cmd](../SafeSight.cmd).
 
+### Phase 2 · Real webcam video
+
+| Step | What you can do | What we verified | Result |
+|---|---|---|---|
+| 1 | Recover from a camera error | Controlled failures check retries, stale frames, fresh sessions and releasing the camera. | ✓ Passed |
+| 2 | Open the React dashboard | Built the website with a separate **Preview only** button and camera health information. | ✓ Passed |
+| 3 | Watch video from two windows | Two independent Chrome sessions each decoded 15 distinct frames at 1280 × 720. After closing one, stopping and reopening, the remaining window decoded 15 new frames. | ✓ Passed |
+
+[Phase 2 check.cmd](../Phase%202%20check.cmd) asks before opening the real webcam. AI stays off and the test stops capture automatically. Separate checks measured 7.4–9.9 camera frames per second. A physical unplug was not tested.
+
+### Phase 3 · Helmet, vest and person detection
+
+| Step | What happens | Result |
+|---|---|---|
+| 1 | Verify model files, box placement, uncertain cases and recovery from simulated GPU failures. | ✓ Passed |
+| 2 | Run the three models on the CPU and inspect the execution trace. | ✓ Passed |
+| 3 | Repeat on the RTX 4060 and verify CUDA ran each model. | ✓ Passed |
+| 4 | Repeat real detections on public images. Check that an ongoing violation creates one incident. | ✓ Passed |
+| 5 | Compare both sensitivity settings on 200 labelled validation images. | ✓ Completed |
+
+[Phase 3 check.cmd](../Phase%203%20check.cmd) uses the local public dataset with the webcam off. **Safety zones → Camera rules → Detection sensitivity** lets you try the optional per-item thresholds. The default is unchanged.
+
+| Missing item | Default matches | More sensitive matches | Extra unmatched boxes |
+|---|---:|---:|---:|
+| Helmet | 51 of 179 | 56 of 179 | 3 |
+| Vest | 48 of 130 | 58 of 130 | 3 |
+
+Both settings missed most missing items. Use human review. See the [model results](MODEL_CARD.md) for precision, recall, performance and limitations.
+
+**Final live integration check.** Chrome decoded 20 distinct 1280 × 720 images. The RTX 4060 processed 7.5 frames per second, matching the webcam in that sample and below the 10 fps target. Across 20 distinct model samples, median inference time was 42 ms and the 95th percentile was 46.3 ms. Capture to annotated JPEG took 62 ms median and 63 ms at the 95th percentile. These times exclude browser delivery. The test database recorded 20 unknown PPE item observations, zero confirmed violations and zero incidents. The automated run did not establish what anyone wore. The guided exercise remains open.
+
 ### Whole project in order
 
 A phase is a development step. **P0** means all the features needed for the first working demonstration. Phase 1 is one part of P0.
@@ -26,8 +57,8 @@ A phase is a development step. **P0** means all the features needed for the firs
 |---|---|---|
 | 0 | Decide what to build | **Complete.** Requirements and technical plan saved. |
 | 1 | Get the app running | **Complete.** All 7 checks passed. |
-| 2 | Show the real webcam | **Working.** Chrome displayed changing 1280 × 720 video. Reconnection was tested with a controlled camera failure. |
-| 3 | Detect helmets and vests | **Needs improvement.** The models run on the GPU but often fail to flag a missing helmet or vest. |
+| 2 | Show the real webcam | **3/3 checks passed.** Two viewers and reopening worked on this laptop. |
+| 3 | Detect helmets and vests | **5/5 execution checks passed.** Accuracy is limited. Physical scenarios are still pending. |
 | 4 | Follow individual workers | **Partly verified.** IDs stayed stable on repeated images. Moving workers still need testing. |
 | 5 | Draw and monitor restricted areas | **Partly verified.** Drawing worked on the webcam. A public image triggered an alert. Physical entry and exit remain to be checked. |
 | 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
@@ -40,6 +71,12 @@ A phase is a development step. **P0** means all the features needed for the firs
 **Next physical check, when you are ready.** Open [Guided check.cmd](../Guided%20check.cmd) in a safe indoor space. Test the helmet, vest and restricted area. You chose to do this later. The earlier live test could not confidently judge the equipment.
 
 ### Technical history
+
+23 December 2026 · Final integration. The first navigation check found an extra video request after switching between the live view and zone editor. The shared React image component now removes its source during cleanup and opens a distinct URL per subscription. A second test failure showed that a browser could close faster than the next exposure. The test now waits for the counter to advance. The final real-camera run verified 1 stream in the zone editor, 0 on the camera list and 1 back on the monitor. Both real preview and GPU monitoring tests passed and all sessions ended. The operator database was untouched.
+
+The model-inclusive backend suite passed 18 tests. Ruff, TypeScript, ESLint, Prettier, production build and both frontend unit tests passed. The Chrome dashboard and validation-image evidence tests passed separately from the two final camera tests. See [verification steps](TESTING.md) for input requirements and scope.
+
+23 December 2026 · Phases 2 and 3. The first two-viewer run exposed a frozen image after restart. The backend had a new session but the browser reused the previous stream address. Each camera session now gets its own URL. Two subsequent runs decoded 15 distinct frames after reopening. The preview reports its driver, current stream count, retry information and last frame time. Monitoring attaches a box to the matched equipment region and shows its confidence when space allows. Unknown or conflicting evidence has no assigned PPE box. A new camera profile is optional. The single-threshold default is unchanged.
 
 The Windows browser test server now uses the selector event loop to handle Chrome closing its connections. The final Phase 1 run logged all seven passes without a connection reset. This change only affects the automated test server.
 

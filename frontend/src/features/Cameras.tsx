@@ -14,6 +14,7 @@ import {
   Radio,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
+import { CameraStream } from "../components/CameraStream";
 import { base } from "../services/api";
 import { Recent, when } from "./Incidents";
 type PPE = { state: string; reason: string; confidence: number };
@@ -151,12 +152,11 @@ export function Monitor({
           </div>
           <div className="screen" ref={box}>
             {fresh && !broken ? (
-              <img
-                key={cam.session}
+              <CameraStream
+                key={retry}
+                camera={cam.id}
+                session={cam.session!}
                 alt="Live webcam"
-                src={
-                  base + path + "/stream?capture=" + cam.session + "&v=" + retry
-                }
                 onError={() => fail(true)}
               />
             ) : (

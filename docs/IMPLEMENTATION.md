@@ -4,6 +4,10 @@ This describes the local pre-event code. The longer Phase 0 requirements remain 
 
 ## Follow one frame
 
+**23 December update.** A preview starts with `POST /api/v1/cameras/{id}/start?analyze=false`. Normal monitoring defaults to analysis enabled. Starting an active camera in a conflicting mode returns HTTP 409. Stop it before changing modes. Capture session IDs distinguish frames and stream URLs across reconnects. Preview does not load inference, run the policy or capture incident pictures. Its health endpoint reports open stream requests, which can differ from the number of people watching.
+
+Camera policy `profile` accepts `manual` (default, including previously saved policies) or `sensitive`. The latter uses separate thresholds. Only visible, unambiguous worker matches have a PPE rectangle in source coordinates. The analysis status distinguishes CUDA, CPU and explicit fallback warnings.
+
 1. [FastAPI](../backend/app/main.py) handles local requests and runs migrations. A file lock prevents a second backend using the same data directory. React and the API share one origin. [Authentication](../backend/app/auth.py) stores Argon2 password hashes and server-side sessions. Every write needs an application header and signed-in writes also need the session's CSRF token.
 2. The [camera owner](../backend/app/camera.py) is the only component that reads from that webcam. It publishes the newest frame. Other threads can read this frame without blocking capture. Repeat starts reuse the owner. Failed reads release the device and retry. A reconnect starts a fresh session. Changing device or resolution with saved boundaries is blocked until they are removed.
 3. [Inference](../backend/app/inference.py) checks the three model files, converts pixels to the model's RGB input and undoes the padding on its output. Non-maximum suppression removes duplicate boxes. The tracker links person boxes between nearby frames. These temporary numbers can change after loss, occlusion or configuration changes.

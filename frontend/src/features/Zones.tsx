@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Stage, Layer, Circle, Line } from "react-konva";
 import { Link } from "react-router-dom";
 import { Undo2, Plus } from "lucide-react";
-import { api, base } from "../services/api";
+import { api } from "../services/api";
+import { CameraStream } from "../components/CameraStream";
 import { Button } from "../components/ui/Button";
 import type { CameraInfo } from "./Cameras";
 type Point = [number, number];
@@ -117,15 +118,9 @@ export function Zones({ cam, admin }: { cam: CameraInfo; admin: boolean }) {
         </div>
         <div className="zoneView" ref={ref} style={{ height: h }}>
           {cam.size && cam.session ? (
-            <img
-              src={
-                base +
-                "/cameras/" +
-                cam.id +
-                "/stream?capture=" +
-                cam.session +
-                "&view=zones"
-              }
+            <CameraStream
+              camera={cam.id}
+              session={cam.session}
               alt="Zone preview"
             />
           ) : (

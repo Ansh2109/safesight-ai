@@ -4,6 +4,17 @@
 
 ## Reproduce from this Windows project folder
 
+Run one launcher at a time with the guided test closed. The normal operator database is separate. The logs are on A: under the project cache.
+
+| Launcher | Inputs | Log |
+|---|---|---|
+| [Phase 2](../Phase%202%20check.cmd) | Webcam after confirmation, two independent Chrome contexts, no AI or automatic snapshots | `.cache/phase2-check.log` |
+| [Phase 3](../Phase%203%20check.cmd) | Three verified local models, forced CPU, CUDA, the cached labelled archive, no webcam | `.cache/phase3-check.log` |
+
+Phase 3 writes `.cache/ppe-val-sensitive.json` with matched public source coordinates, thresholds, timings and counts for both settings. The original archive and pinned hashes are listed in [credits](EXTERNAL_RESOURCES.md). To reproduce the threshold sweep on training data run `& $Python evaluate.py --split train --stride 4` in backend after sourcing the environment. The optional live test below measures capture to annotated JPEG time, excluding browser transport. It collects distinct processed frame IDs to avoid counting duplicate status samples.
+
+The two-viewer preview test creates separate signed-in Chrome contexts. A repeated start must reuse the same monitoring session. An attempt to change modes during capture must return 409. Closing one browser must leave the other receiving new frames. After stop, a snapshot request must return 409. A second start must have a fresh session ID and display changing frames again. The test also checks connection counts across the zone editor, camera list and live dashboard. The separate GPU test checks the same navigation with live analysis enabled.
+
 For Phase 1 alone, close the guided check and double-click [Phase 1 check.cmd](../Phase%201%20check.cmd). It runs the [seven checks](PROGRESS.md) in order, rebuilds the frontend, creates separate test accounts and starts a temporary local server on port 8019. It leaves the webcam off. If a step fails, see `.cache\phase1-check.log` before rerunning. For a terminal run without the pause, use `& '.\Phase 1 check.cmd' --no-pause`.
 
 Use a local PowerShell console. The tests create temporary databases and never require the operator's password. A blocked loopback socket can stall Windows asyncio in a restricted sandbox.

@@ -2,6 +2,26 @@
 
 ## Local evaluation · 23 December 2026 · Pre-event
 
+### Phase 3 sensitivity comparison
+
+The standard setting keeps the single 45% PPE threshold on new cameras. A more sensitive setting is available in Camera rules. We examined every fourth sorted training image (200 total) at thresholds from 20% to 60% in five-point steps. We then compared both settings using the same detections on the previously used 200 validation images. Training and validation are distinct archive splits. Earlier model selection used these validation images, so these measurements cannot establish performance on unseen sites.
+
+| Class | Sensitive threshold | Standard matches / labels | Sensitive matches / labels | Unmatched predictions, standard → sensitive |
+|---|---:|---:|---:|---:|
+| Person | 40% | 305 / 481 | 305 / 481 | 3 → 3 |
+| Helmet | 45% | 160 / 294 | 160 / 294 | 60 → 60 |
+| Missing helmet | 35% | 51 / 179 | 56 / 179 | 12 → 15 |
+| Vest | 25% | 216 / 340 | 253 / 340 | 2 → 5 |
+| Missing vest | 30% | 48 / 130 | 58 / 130 | 5 → 8 |
+
+Missing-helmet recall rose from 28.5% to 31.3% and precision fell from 81.0% to 78.9%. Missing-vest recall rose from 36.9% to 44.6% and precision fell from 90.6% to 87.9%. The 15 additional missing-item matches came with 6 additional unmatched predictions. These are box counts. Human review, tracking, uncertainty and elapsed-time checks still determine the incident count. Both settings miss most missing items on this split.
+
+The GPU comparison measured 134.65 ms median and 162.71 ms p95 for preprocessing, inference and decoding. A separate CPU sample of every tenth validation image measured 205.2 ms median and 220.37 ms p95 over 20 images. These are individual runs with different sample sizes. They cannot establish a fixed speedup. Detector startup and runtime errors now retry all three verified models on the CPU with a visible warning. A rejected file does not trigger a fallback to unverified weights.
+
+### Model files and baseline
+
+The integration rerun used the default profile on a real webcam. Inference measured 42 ms median, 46.3 ms p95 over 20 distinct analysis samples. These short live measurements cover a different workload from the 200-image sweep. No controlled clothing changes were staged. All sampled PPE items remained unknown. Verify the view and collect separate consented, labelled examples before relying on any threshold.
+
 The selected ensemble runs three pinned FP32 ONNX graphs on one 640 × 640 RGB letterboxed image. The loader checks SHA-256, standard graph domains, embedded names, tensor dimensions and types, and uses the ONNX checker before execution. The download script and local loader pin the same bytes. No pickle checkpoint runs. Hash checks establish file identity only.
 
 | Use | Export and source | SHA-256 |

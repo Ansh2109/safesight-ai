@@ -75,7 +75,10 @@ test("two Chrome viewers share one preview, stop, and reopen the webcam", async 
     expect((await action("start?analyze=true")).status).toBe(409);
     await viewer.close();
     await expect.poll(async () => (await status()).viewers).toBe(1);
-    expect((await status()).frames).toBeGreaterThan(initial.frames);
+    // A tab can close faster than the next camera exposure.
+    await expect
+      .poll(async () => (await status()).frames)
+      .toBeGreaterThan(initial.frames);
     await page.getByRole("button", { name: "Stop preview" }).click();
     await expect(page.getByText("Monitoring stopped")).toBeVisible();
     expect(
@@ -96,6 +99,16 @@ test("two Chrome viewers share one preview, stop, and reopen the webcam", async 
     expect(resumed.session).not.toBe(initial.session);
     expect(resumed.ai.state).toBe("Off");
     console.log("Webcam reopened", again);
+    await page.getByTitle("Safety zones").click();
+    await expect(page.getByAltText("Zone preview")).toBeVisible();
+    await expect.poll(async () => (await status()).viewers).toBe(1);
+    await page.getByTitle("Cameras").click();
+    await expect.poll(async () => (await status()).viewers).toBe(0);
+    await page.getByTitle("Live monitor").click();
+    await expect.poll(async () => (await status()).viewers).toBe(1);
+    console.log(
+      "Zone editor / camera list / live monitor connections: 1 / 0 / 1",
+    );
   } finally {
     await second.close();
     expect((await action("stop")).status).toBe(200);
