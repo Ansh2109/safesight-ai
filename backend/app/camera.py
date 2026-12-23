@@ -7,6 +7,8 @@ from fastapi import APIRouter,Depends,HTTPException,Request,Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import IntegrityError
 from . import auth
+from .pipeline import Analysis
+from . import incidents
 from .database import first,rows,tx,uid,audit
 
 router=APIRouter(prefix='/cameras',dependencies=[Depends(auth.current)])
@@ -42,6 +44,7 @@ class Feed:
         self.started=time.time()
         self.capture=threading.Thread(target=self.grab,daemon=True)
         self.renderer=threading.Thread(target=self.render,daemon=True)
+        self.analysis=Analysis(self)
     def change(self,state,message=''):
         if self.state==state and self.message==message:return
         self.state,self.message=state,message
@@ -70,7 +73,7 @@ class Feed:
                         gray=cv2.cvtColor(cv2.resize(img,(240,135)),cv2.COLOR_BGR2GRAY)
                         if old is None or cv2.norm(old,gray,cv2.NORM_INF)>0:moved=now
                         old=gray
-                        warning='Frozen image' if now-moved>3 else 'Low light' if gray.mean()<22 else 'Low detail or blur' if cv2.Laplacian(gray,cv2.CV_32F).var()<18 else ''
+                        warning='Frozen image' if now-moved>3 else 'Low light' if gray.mean()<22 else 'Overexposed' if gray.mean()>241 else 'Low detail or blur' if cv2.Laplacian(gray,cv2.CV_32F).var()<18 else ''
                     self.count+=1
                     self.times.append(now)
                     self.raw=(self.count,time.time(),now,img,warning)
@@ -92,11 +95,11 @@ class Feed:
             self.ready.wait(.25)
             self.ready.clear()
             frame=self.raw
-            if frame is None or (self.jpeg and self.jpeg[0]==frame[0]):continue
+            if frame is None or self.analysis.latest() or (self.jpeg and self.jpeg[0]==frame[0]):continue
             ok,data=cv2.imencode('.jpg',frame[3],[cv2.IMWRITE_JPEG_QUALITY,82])
             if ok:self.jpeg=(*frame[:3],data.tobytes())
     def latest(self):
-        image=self.jpeg
+        image=self.analysis.latest() or self.jpeg
         return image if image and not self.cancel.is_set() and clock()-image[2]<2 else None
     def status(self):
         img=self.latest()
@@ -104,7 +107,7 @@ class Feed:
         times=list(self.times)
         hz=round((len(times)-1)/(times[-1]-times[0]),1) if img and len(times)>1 else None
         state='Stopping' if self.cancel.is_set() else 'Stale' if self.state in ('Live','Degraded') and not img else self.state
-        return dict(state=state,message=self.message,session=self.sid,started=self.started,
+        return dict(state=state,message=self.message,session=self.sid,started=self.started,ai=self.analysis.status(),
             frames=self.count,capture_fps=hz,age_ms=round(1000*(clock()-img[2])) if img else None,
             size=list(raw[3].shape[:2][::-1]) if raw and img else None)
 
@@ -150,6 +153,8 @@ def archive(id:str,updated:float,u=Depends(auth.admin)):
 
 @router.post('/{id}/start')
 def start(id:str,u=Depends(auth.operator)):
+    return launch(id,u,True)
+def launch(id,u,analyze):
     with lock:
         c=config(id)
         if id not in owners:
@@ -160,6 +165,7 @@ def start(id:str,u=Depends(auth.operator)):
             owners[id]=f
             f.renderer.start()
             f.capture.start()
+            if analyze:f.analysis.thread.start()
         return info(c)
 
 @router.post('/{id}/stop')
@@ -171,6 +177,8 @@ def stop(id:str,u=Depends(auth.operator)):
             f.ready.set()
             f.capture.join(4)
             f.renderer.join(2)
+            if f.analysis.thread.is_alive():f.analysis.thread.join(2)
+            incidents.interrupt(f.sid)
             if f.capture.is_alive() or f.renderer.is_alive():raise HTTPException(503,'Device is still releasing. Retry stop.')
             with tx() as q:
                 q("UPDATE monitoring_sessions SET ended=:t,reason='stopped' WHERE id=:id",t=time.time(),id=f.sid)
@@ -182,7 +190,7 @@ def stop(id:str,u=Depends(auth.operator)):
 def probe(id:str,u=Depends(auth.operator)):
     with lock:
         active=id in owners
-        start(id,u)
+        launch(id,u,False)
         try:
             end=clock()+6
             while clock()<end:
@@ -218,6 +226,7 @@ async def stream(id:str,request:Request):
     return StreamingResponse(send(),media_type='multipart/x-mixed-replace; boundary=frame')
 
 def recover():
+    incidents.interrupt()
     with tx() as q:q("UPDATE monitoring_sessions SET ended=:t,reason='interrupted' WHERE ended IS NULL",t=time.time())
 def shutdown():
     for id in list(owners):

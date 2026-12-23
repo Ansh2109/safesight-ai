@@ -1,5 +1,11 @@
 # Progress and handoff
 
+## 23 December · Detector, tracking, zones and incident engine
+
+Pinned SafetyVision v2 verified by hash, graph validation and embedded labels. Real CUDA and forced CPU traces confirmed their execution providers using blank input. New migration 002 covers zones, policy revisions, incidents, reviews, samples and durable change cursor. Added per-camera tracking, exact-frame JPEG evidence and three-state PPE. Real Chrome and webcam with CUDA again decoded 20 distinct images at 1280 × 720. One status sample showed capture and analysis 9.9 fps, inference 37.9 ms and frame age 110 ms, zero tracks. Both DirectShow 20 and 30 settings delivered 9.9 fps in short direct measurements. No claim of real-person scenario validation.
+
+Windows sandbox blocked the asyncio loopback socket. Reran outside the sandbox, corrected a WebSocket fixture host mismatch. Five pytest checks passed, including fixture-based alert, evidence and restart review. Physical PPE evaluation remains open.
+
 ## 23 December 2026 IST · Pre-event build · Phases 1 and 2
 
 Installed uv GPU and npm locks on A:. First backend pytest passed, including first-run account, login, CSRF and migration. Production React build passed. Torch 2.14.1+cu130 reported RTX 4060 Laptop GPU and CUDA 13.0. A CUDA 1024 × 1024 ones matrix product returned 1024 as expected.

@@ -23,7 +23,15 @@ test('real webcam changes in React and releases on stop', async({page})=>{
  console.log('Browser decoded frames',stats)
  expect(stats.distinct).toBeGreaterThan(2)
  expect(stats.width).toBeGreaterThan(200)
- console.log(await (await page.request.get('/api/v1/cameras/local')).json())
+ const status=async()=> (await page.request.get('/api/v1/cameras/local')).json()
+ if(process.env.SS_ANALYSIS==='1'){
+ await expect.poll(async()=> (await status()).ai?.state,{timeout:55000}).toBe('Running')
+ await page.waitForTimeout(4200)
+ const c=await status()
+ console.log('Live pipeline',c.state,c.capture_fps,c.age_ms,c.ai.state,c.ai.device,c.ai.inference_ms,c.ai.analysis_fps,c.ai.frame,c.ai.workers?.length)
+ expect(c.ai.analysis_fps).toBeGreaterThan(0)
+ expect(c.ai.device).toContain('4060')
+ }
  }finally{
  await page.getByText('Stop monitoring').click({timeout:7000})
  await expect(page.getByText('Monitoring stopped')).toBeVisible()

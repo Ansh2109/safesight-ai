@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from filelock import FileLock
 from sqlalchemy.exc import SQLAlchemyError
-from . import auth,camera
+from . import auth,camera,incidents,rules
 from .database import HOME,ROOT,migrate,engine
 
 ORIGINS={f'http://{host}:{port}' for host in ['localhost','127.0.0.1'] for port in (8000,5173,8019)}
@@ -28,6 +28,8 @@ app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost',
 prefix='/api/v1'
 app.include_router(auth.router,prefix=prefix)
 app.include_router(camera.router,prefix=prefix)
+app.include_router(rules.router,prefix=prefix)
+app.include_router(incidents.router,prefix=prefix)
 
 @app.middleware('http')
 async def secure(request:Request,call_next):

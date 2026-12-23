@@ -1,0 +1,89 @@
+import logging,time,threading
+from datetime import datetime,timezone
+from collections import deque,Counter
+import cv2
+from . import incidents,rules,safety
+from .inference import detector,Tracker
+from .database import tx
+
+clock=time.monotonic
+class Analysis:
+    def __init__(self,feed):
+        self.feed=feed
+        self.stats={'state':'Loading'}
+        self.image=None
+        self.thread=threading.Thread(target=self.run,daemon=True)
+        self.session=feed.sid
+        self.reset()
+    def reset(self):
+        self.episodes=safety.Episodes(self.feed.id,self.session)
+        self.image=None
+        self.times=deque(maxlen=40)
+        self.last_sample=0
+        self.prev=0
+        self.skipped=0
+
+    def run(self):
+        try:
+            detector.load()
+            tracker=Tracker()
+            refresh=0
+            current=None
+            while not self.feed.cancel.is_set():
+                frame=self.feed.raw
+                if frame is None or clock()-frame[2]>1 or frame[4]:
+                    if self.prev:
+                        incidents.interrupt(self.session)
+                        self.reset()
+                        tracker=Tracker()
+                    self.stats={'state':'Paused','warning':'Waiting for clear, fresh video.'}
+                    self.feed.cancel.wait(.1)
+                    continue
+                if self.prev==frame[0]:
+                    self.feed.cancel.wait(.008)
+                    continue
+                if clock()>refresh:
+                    settings=rules.settings(self.feed.id)
+                    if settings['revision']!=current:
+                        if current is not None:
+                            incidents.interrupt(self.session)
+                            self.reset()
+                            tracker=Tracker()
+                        current=settings['revision']
+                        zones=rules.zones(self.feed.id)
+                    refresh=clock()+.4
+                seq,wall,stamp,img,_=frame
+                if self.prev:self.skipped+=max(0,seq-self.prev-1)
+                self.prev=seq
+                boxes,ms=detector.predict(img)
+                if self.feed.cancel.is_set() or self.feed.raw is None or clock()-stamp>1:continue
+                tracks=tracker.update(boxes,img)
+                people,obs=safety.evaluate(img,tracks,boxes,zones,settings['policy'])
+                label=datetime.fromtimestamp(wall,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')+'   '+self.feed.c['name']
+                image=safety.annotate(img,people,zones,label)
+                self.episodes.tick(obs,frame,image,settings)
+                if stamp-self.last_sample>=1 and people:
+                    counts=Counter(t[k]['state'] for t in people for k in ['helmet','vest'])
+                    with tx() as q:q("""INSERT INTO samples(camera,session,created,compliant,violation,unknown)
+                        VALUES(:c,:s,:t,:a,:b,:u)""",c=self.feed.id,s=self.session,t=wall,a=counts['COMPLIANT'],b=counts['VIOLATION'],u=counts['UNKNOWN'])
+                    self.last_sample=stamp
+                ok,jpg=cv2.imencode('.jpg',image,[cv2.IMWRITE_JPEG_QUALITY,84])
+                if not ok:raise OSError('JPEG encoding failed')
+                self.image=(*frame[:3],jpg.tobytes())
+                self.times.append(clock())
+                fps=round((len(self.times)-1)/(self.times[-1]-self.times[0]),1) if len(self.times)>1 else None
+                self.stats=dict(state='Running',workers=people,inference_ms=ms,analysis_fps=fps,skipped=self.skipped,
+                    revision=current,frame=seq,processed_ms=round(1000*(clock()-stamp)),pending=sum('id' not in v for v in self.episodes.open.values()))
+        except Exception:
+            logging.exception('Analysis unavailable')
+            self.image=None
+            self.stats={'state':'Unavailable','warning':'Analysis stopped. Check logs and restart monitoring.'}
+        finally:incidents.interrupt(self.session)
+
+    def latest(self):
+        image=self.image
+        if image and clock()-image[2]<1 and self.feed.state=='Live':return image
+    def status(self):
+        report=self.stats
+        if report['state']=='Running' and not self.latest():report={'state':'Paused','warning':'No fresh results'}
+        return {**detector.status,**report}
