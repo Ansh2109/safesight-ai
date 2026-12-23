@@ -1,6 +1,6 @@
 # Finalist demonstration plan
 
-For an implemented and tested build during the authorised event. For the idea round use [the idea checklist](COMPETITION.md). These are intended actions, with no recorded result yet.
+The material below is the original event plan. For the independent pre-event build use the [guided local check](../Guided%20check.cmd) and [instructions](../README.md). Its staged tests remain open. See [progress](PROGRESS.md) before presenting any results. Keep this repository separate from competition submissions.
 
 ## Set up
 

@@ -1,63 +1,52 @@
 # SafeSight AI
 
-**SCETATHON 2.0 · AH-04 · Phase 0 complete · 22 December 2026**
+**Independent pre-event build · 23 December 2026 · Windows · Branch `pre-event`**
 
-SafeSight AI is a proposed local monitoring application. A webcam observes a worker, a PPE-trained detector looks for evidence of a missing helmet or vest, and a zone rule checks for restricted entry. The supervisor should receive one timely alert per episode and a timestamped image to review.
+SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-visibility vests, and watches a floor area you draw. Confirmed events produce alerts and time-stamped pictures for human review. It can miss violations or raise incorrect alerts. Never use it as a substitute for a safety officer or an interlock.
 
-**This folder contains planning documents only.** The [official competition guidelines](https://www.scetathon.com/guidelines) reserve implementation for the 24-hour event on 29–30 January 2027. There is no runnable app, repository, installer or trained project model yet. Start development only at the authorised kickoff. SafeSight is intended for decision support and cannot replace safety procedures or human supervision.
+## Start on this laptop
 
-## What to do now
+1. Open [SafeSight.cmd](SafeSight.cmd) in `A:\hackanthin\safesight-ai`. Leave its console open. The local page is [127.0.0.1:8000](http://127.0.0.1:8000/). Start the app once. No camera opens on sign-in.
+2. Choose your first administrator username and a password of at least ten characters. Store the password securely. This local edition has no password recovery service. There is no default password.
+3. Click **Start monitoring**. First use loads the models. Look for three independent signals. **Live** means the camera is supplying frames. **Running** means the model is processing them. **Alerts online** means this browser can receive event notifications. The speaker enables sound for this tab.
+4. Check **Safety zones**. With the webcam running choose **New zone**, click at least three floor points, name the area and save. Use the numbered coordinate fields or drag corners. Keep the camera fixed. A changed viewpoint requires redrawing the zones. Start with a harmless test boundary.
+5. Open **Incident center** to inspect evidence, acknowledge an alert or record a decision. **Analytics** shows the ledger and lets you export PDF and CSV. Exports and manual downloads are private files. The browser controls where they go.
+6. Click **Stop monitoring** before closing the app. Closing a tab or signing out leaves the backend monitoring. Press **Ctrl+C** in its console to stop the server.
 
-1. Check registration by **26 December 2026**. Prepare the idea PDF and video for **1 January 2027** using the [competition checklist and slide outline](docs/COMPETITION.md).
-2. Review the [product requirements](docs/PRD.md) and [system diagrams](docs/ARCHITECTURE.md). The three demo outcomes are real detection, timestamped evidence and immediate alerts.
-3. Decide which model can be used based on event terms, provenance and licences. [The candidate comparison](docs/MODEL_CARD.md) flags weak missing-vest results and gives an evaluation plan.
-4. Keep the [disclosure register](docs/EXTERNAL_RESOURCES.md) current. For future Codex work read [AGENTS.md](AGENTS.md) and [the handoff](docs/PROGRESS.md).
+## Guided physical check
 
-## Phase 0 deliverables
+Run [Guided check.cmd](Guided%20check.cmd) with the main camera stopped. It opens a dedicated Chrome session on port 8019. The camera waits for **Begin camera check**. Only use consenting participants in a well-lit, safe indoor space. Have the hardhat and vest ready. The on-screen stages cover neither item, each alone, both together, entry and exit. Keep your whole body visible, including feet. The orange area is on the right of the image. Use **Stop monitoring** or close that Chrome window to end early.
 
-| Requested decision | Where to find it |
-|---|---|
-| 1–4 · Environment, missing software, versions and GPU | [Laptop inventory and dependency matrix](docs/ENVIRONMENT.md) |
-| 5 · PPE model strategy | [Model card and artifact checks](docs/MODEL_CARD.md) |
-| 6 · Complete product requirements | [PRD, acceptance gates, nine pages and metrics](docs/PRD.md) |
-| 7 · Architecture | [Data flow and state diagrams](docs/ARCHITECTURE.md) · [API boundaries](docs/API.md) · [Security](docs/SECURITY.md) |
-| 8 · Database | [Entity diagram, integrity and recovery](docs/DATABASE.md) |
-| 9–10 · Milestones and risks | [24-hour plan](docs/PLAN.md) · [18 scenarios and benchmarks](docs/TESTING.md) |
-| 11 · Competition-compliant next steps | [Submission guide](docs/COMPETITION.md) · [Future live demonstration](docs/DEMO_GUIDE.md) |
+The guided check uses `.cache\guided-<time>` with a private test database, local incident JPEGs and after each completed stage a count file called `observations.json`. The counts reflect model output during each prompt. They do not establish what the participant actually wore. Compare the results manually. Ordinary operator records live in `storage`. These folders are excluded from Git and are readable by anyone with sufficient Windows file access. No automatic deletion or encryption is configured.
 
-## Planned Windows workflow after kickoff
+## How it works
 
-These are targets for the future build. **No commands below are needed to open the plans.** At implementation replace this section with commands verified in a fresh checkout.
+- OpenCV opens each webcam once. The service keeps the latest frame so slow processing cannot build up a long queue. MJPEG sends a series of JPEG images to React. Deep learning runs locally through ONNX Runtime on the RTX 4060, or on CPU if selected.
+- YOLOv8n Pose locates people and checks visibility. ByteTrack assigns short-lived numbers. The ND PPE detector evaluates helmets. SafetyVision evaluates vests. These models can be wrong. See [measured results and sources](docs/MODEL_CARD.md).
+- An item must match a worker's head or torso. A missing detection alone means **UNKNOWN**. Default PPE alerts require 1.5 seconds of continuous explicit negative evidence. Entry uses the lower centre of the person box with visible ankle evidence. Edge contact is uncertain. A clear condition must persist for one second. Loss of visibility sends an unresolved event to review.
+- The server saves an annotated image from the confirming frame. SQLite keeps incident history, including evidence failures. A WebSocket delivers events to signed-in tabs. Tabs reconnect using the last received event number. Internal times use UTC. The dashboard uses India time.
 
-### Installation and dependencies
+## Commands from the project folder
 
-Use Windows 11 x64, PowerShell, Git, Node 24 LTS, npm and uv-managed Python 3.12 in an isolated virtual environment. This machine has the required Node and Git tools. Python 3.12 still needs provisioning. Put large caches, temporary downloads, virtual environment, weights and private media on A: as described in the [setup plan](docs/ENVIRONMENT.md).
+The workstation already has the dependencies and model files. The PowerShell session setup puts temporary files, dependencies and caches on A:. Node 24, npm, uv and Chrome are prerequisites. Run these separately as needed.
 
-Once written, `.\scripts\check_environment.ps1` should check free space, interpreters, driver, native libraries, ports and model availability without opening a camera. `.\scripts\setup.ps1` should create the backend environment, install from approved locks for GPU or CPU, run migrations, prepare private storage and guide first admin creation. The frontend should install using `npm.cmd ci` after its lock exists.
+```powershell
+.\scripts\start.ps1 -Check
+.\scripts\start.ps1
+# To choose CPU execution with the installed environment
+.\scripts\start.ps1 -Cpu
+# To reinstall on a clean Windows x64 checkout, after reviewing model rights
+.\scripts\setup.ps1 -Models
+```
 
-### Model and startup
+Setup uses a managed Python 3.12.16 in `backend\.venv`, a locked uv profile and `npm ci`. Use `-Cpu` for the CPU-only installation. Pass `-Models` only for the explicit, pinned downloads. The runtime never fetches weights. A failed checksum blocks loading. The GPU installation and npm build were performed in steps. A completely clean-machine install remains to be tested.
 
-Register a reviewed local model by approved filename, revision, licence, digest, input specification and label mapping. Verify the file before loading. Use only an approved artifact. Confirm actual execution device in diagnostics. A missing model must leave a clearly labelled preview-only mode.
+## What has been verified
 
-The target single launcher is `.\scripts\start.ps1` with `.\scripts\stop.ps1` for graceful shutdown. The planned manual equivalent is one Uvicorn process on `127.0.0.1:8000` from the backend and Vite on `127.0.0.1:5173` from the frontend. Vite proxies the API and socket. Open the frontend, sign in and check health. No public binding or multiple camera-owning workers.
+Read [progress](docs/PROGRESS.md), [tests](docs/TESTING.md), [technical scope](docs/IMPLEMENTATION.md) and [credits](docs/EXTERNAL_RESOURCES.md). Live video and CUDA processing were tested. Public validation images exercised both PPE categories and a two-tab restricted-zone alert. The guided live scenarios remain open. Missing-helmet and missing-vest detection rates are limited. The prototype has no certification.
 
-### First monitoring session
+## Reference documents
 
-- **Webcam** · In Cameras choose local webcam, device 0, provide name and location, request 1280 × 720, test the view and check the actual mode. Start monitoring. Verify the worker's head, torso and feet fit.
-- **CCTV** · After Phase 8, have an admin provision the authorised RTSP destination and protected credentials, then select its reference and test. Never paste credential-bearing URLs into logs or shared documents.
-- **Mobile IP** · After Phase 8, use a compatible streaming app on the same authorised LAN. Provision the exact permitted HTTP MJPEG destination and verify frames. Keep the dashboard bound to localhost.
-- **Restricted area** · In Zones select the camera, click at least three non-collinear points on the floor, name and colour the polygon, enable restriction, choose the PPE policy and priority, then save. Resize to confirm alignment. Use a harmless test boundary.
-- **Review** · Follow [the demo sequence](docs/DEMO_GUIDE.md). Check the snapshot, time, acknowledgement and review after a refresh. Stop the source and verify release.
+[Requirements](docs/PRD.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md) · [Security](docs/SECURITY.md) · [Original environment](docs/ENVIRONMENT.md) · [Roadmap](docs/PLAN.md) · [Demo](docs/DEMO_GUIDE.md) · [Competition boundary](docs/COMPETITION.md) · [Developer instructions](AGENTS.md)
 
-### Tests and troubleshooting
-
-Future PowerShell test commands are listed in [AGENTS.md](AGENTS.md). Run the [hardware protocol](docs/TESTING.md) separately.
-
-| Symptom | First check |
-|---|---|
-| GPU listed but inference uses CPU | Inspect torch build inside the project environment, matching CUDA libraries and actual ONNX provider placement. Global torch is CPU-only. |
-| Setup runs out of space | Check C: and A: including temporary and cache locations. Stop and preserve data. |
-| No image | Check Windows camera permissions, another app using the device, selected index and last successful frame. |
-| PPE unavailable or uncertain | Check approved labels, file integrity, head and torso visibility, lighting and association. Never force unknown to compliant. |
-| Live view but no alert | Check AI readiness, rule version, membership, duration, socket connection and persisted history independently. |
-| Evidence pending or missing | Check free space, protected folder rights and the evidence status. Do not replace a missed capture with a later frame. |
+The Phase 0 documents describe the larger intended product. This independently authorised build predates the competition. Keep its files and Git history separate from any competition entry. The user handles Round 1.

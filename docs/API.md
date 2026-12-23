@@ -1,6 +1,6 @@
 # API and browser contract
 
-**Proposed interface, no running endpoints.** Prefix all HTTP and WebSocket paths with `/api/v1`. Use one loopback origin and proxy development traffic through Vite. Authenticated MJPEG and WebSocket handshakes share the session cookie. Do not put credentials in query strings.
+**Target interface.** See the running [OpenAPI docs](http://127.0.0.1:8000/docs) for available HTTP routes and [implementation limits](IMPLEMENTATION.md). The pre-event service also has GET `/auth/status`, POST `/auth/setup` and WS `/ws/events?after=<cursor>`. Prefix all paths with `/api/v1`. Writes require `X-SafeSight: 1` plus the authenticated session's `X-CSRF-Token` after login. Authenticated MJPEG and WebSocket handshakes share the session cookie. Do not put credentials in query strings.
 
 ## Routes and access
 

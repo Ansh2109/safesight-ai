@@ -1,6 +1,6 @@
 # Development environment and version plan
 
-**Inspected on 22 December 2026 at about 21:36 IST.** This is a read-only assessment of the Windows workstation. Versions below are planning inputs. No project interpreter, lockfile or working installation exists.
+**Pre-event update, 23 December 2026.** A managed Python 3.12.16, isolated backend environment, uv and npm locks, models, caches and private storage now reside on A:. See [results](PROGRESS.md) and [setup](../README.md). The inspection below is a historical baseline from 22 December before installation.
 
 ## 1 · What is on the laptop
 

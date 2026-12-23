@@ -1,6 +1,6 @@
 # SafeSight AI · Product requirements
 
-**Proposed product • Phase 0 • 22 December 2026**
+**Phase 0 requirements • 22 December 2026**. The [current implementation map](IMPLEMENTATION.md) and [progress log](PROGRESS.md) describe verified features, open scenarios and remaining scope.
 
 [SCETATHON 2.0](https://www.scetathon.com/problems) · AI for Humanity, Health, Safety & Accessibility · AH-04
 **Real-Time Edge AI Industrial Safety and PPE Compliance Monitoring System**

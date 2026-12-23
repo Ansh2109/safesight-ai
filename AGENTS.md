@@ -26,9 +26,9 @@ At authorised kickoff start Git in this directory. Clearly identify existing Pha
 
 Inspect existing work first. Implement, execute, test and correct one phase at a time. Verify official version-specific docs. Prioritise the P0 demonstration, then P1, then P2. Explain choices, failures, commands and verification in beginner-friendly terms. No unsupported claims. Update [progress](docs/PROGRESS.md), [model card](docs/MODEL_CARD.md), [resources](docs/EXTERNAL_RESOURCES.md) and README after meaningful changes.
 
-### Planned test commands
+### Pre-event test commands
 
-These are command conventions for Phase 1 onward, currently unavailable. Run from the project directory in PowerShell after setup. Adjust the examples to the verified scripts and selected device profile at implementation. Do not open a camera during ordinary unit tests.
+Use the commands below from the project directory after running `. .\scripts\env.ps1`. Keep camera access off for ordinary tests. See [implementation](docs/IMPLEMENTATION.md) for capability limits and [testing](docs/TESTING.md) for explicit isolated opt-ins. The original scheduling and planning text is historical. Do not defer the authorised independent work.
 
 ```powershell
 Push-Location .\backend

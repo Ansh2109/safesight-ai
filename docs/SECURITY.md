@@ -1,6 +1,6 @@
 # Privacy and security design
 
-Proposed controls to verify at implementation. No controls are deployed yet. A camera feed, a face, an incident image and a camera password all warrant protection. Anonymous track labels do not anonymize images.
+Proposed controls. Read the [implementation limits](IMPLEMENTATION.md) before use. The pre-event edition binds locally and supports one first-run administrator. It has no account administration, per-camera access grants, face blur or automatic retention. Anonymous track labels do not anonymize images.
 
 ## Local boundary and permissions
 

@@ -1,5 +1,7 @@
 # Milestones and engineering risks
 
+This is the Phase 0 plan. The separate pre-event build now has working code. See [actual progress](PROGRESS.md) and [scope](IMPLEMENTATION.md) before continuing.
+
 **Planning estimate.** Hours below are relative to the official start. A complete production platform is beyond a 24-hour student sprint. The first goal is a defensible end-to-end demonstration of A1–A3. Preserve the full roadmap and report the exact subset delivered.
 
 ## Before the build

@@ -1,5 +1,7 @@
 # Database plan
 
+For actual pre-event schema, consult [001](../backend/migrations/versions/001_base.py) and [002](../backend/migrations/versions/002_safety.py). The design below includes future entities. The current SQLite file is `storage/safesight.sqlite`. Evidence status comes from the incident record and local JPEG availability. Epoch seconds store UTC timestamps.
+
 Use SQLAlchemy repositories and Alembic migrations. Start with a local SQLite file outside served content. Store media on disk and controlled references in SQL. A row represents an incident, never a video frame.
 
 ## Relationships

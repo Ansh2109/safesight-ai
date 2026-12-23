@@ -1,5 +1,18 @@
 # Progress and handoff
 
+## 23 December 2026 IST · Independent local build available for review
+
+**Current status.** The P0 application paths run. The physical acceptance gate is open. Use [SafeSight.cmd](../SafeSight.cmd) for normal monitoring and [Guided check.cmd](../Guided%20check.cmd) for an isolated exercise. See [implementation](IMPLEMENTATION.md), [test commands](TESTING.md), [measured limits](MODEL_CARD.md) and [credits](EXTERNAL_RESOURCES.md).
+
+- Implemented analytics, CSV and PDF reports, real timing and sample counts, explicit per-camera uncertainty, retries, fresh sessions after reconnect and timed safety rules. Fixed a temporary database lock at test cleanup and a redundant shutdown in the launch check. Added Windows launch, setup and guided test scripts. No unverified optional controls appear as working features.
+- Final model-inclusive pytest run passed 8 tests. Seven ordinary tests passed with the real-model test skipped by default. Fixture coverage includes loss, recovery, release, stale revisions, failed evidence writes, ambiguity, edges, duplicate prevention and review after restart. Repeated real detections from separate public images raised one vest and one helmet case. The multiple-person repeat kept three IDs across 22 passes. Repeating a still cannot validate motion.
+- Frontend typecheck, ESLint, Prettier check, 2 Vitest checks and production build passed. Two Chrome tests passed together after adding analytics and both download formats. Two tabs received a real model's validation-image entry event. A measured interval in that run was 112.6 ms from change timestamp to browser event. The real webcam and zone editor test passed separately before the final reconnect, visibility and reporting adjustments. The user deferred further physical testing. No subsequent live run was made.
+- Ruff check and formatting passed. The Windows launcher check loaded the production page and health and setup endpoints, then exited once. SQLite integrity returned OK. The operator database contained zero accounts, sessions and incidents. The standalone model repeat used 200 images. Matched counts were 305/481 people, 160/294 hardhats, 51/179 missing hardhats, 216/340 vests and 48/130 missing vests. These results preclude unsupervised use.
+- The first guided run hit a URL error, then the corrected window timed out waiting for Begin. No guided footage was captured. The new launcher waits for a click without a four-minute deadline. Its headless landing-screen check passed with capture stopped. No consent or successful scenario is inferred from a test prompt.
+- **Next gate.** The user elected to run the guide later. Verify real hardhat and vest transitions, actual restricted entry and exit, two moving participants and a held helmet. Review unknowns and false alerts with independent labels, then improve recall and measure sustained rates. Other camera transports and P2 items remain deferred. The device and servers are stopped.
+
+### Earlier development notes
+
 ## 23 December · Working review dashboard and model comparison
 
 React editor supports image-aligned draggable polygons, insert/remove and numeric points, policy, enablement, priority, undo and removal. Added real WebSocket reconnection, opt-in notification sound, incident search, acknowledgements, evidence and review. Chrome dashboard CRUD, session and socket check passed. The GPU webcam run with all three graphs decoded 18 distinct 720p frames in 20 samples, with 9.9 capture fps, 4.7 analysis fps and two temporary tracks in a sample during other GPU work. All 28 sampled PPE observations were unknown. Drawing, saving and deleting a real-camera test polygon passed. No live PPE violation was established.

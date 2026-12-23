@@ -42,3 +42,5 @@ markers = ["hardware: requires local webcam", "real_model: requires verified mod
 line-length = 100
 [tool.ruff.lint]
 extend-select = ["I"]
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends","fastapi.Query"]

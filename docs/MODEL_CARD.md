@@ -1,6 +1,34 @@
 # PPE model decision record
 
-**22 December 2026 · Research only · No approved artifact yet**
+## Local evaluation · 23 December 2026 · Pre-event
+
+The selected ensemble runs three pinned FP32 ONNX graphs on one 640 × 640 RGB letterboxed image. The loader checks SHA-256, standard graph domains, embedded names, tensor dimensions and types, and uses the ONNX checker before execution. The download script and local loader pin the same bytes. No pickle checkpoint runs. Hash checks establish file identity only.
+
+| Use | Export and source | SHA-256 |
+|---|---|---|
+| People and body visibility | [YOLOv8n Pose](https://huggingface.co/undeadrewrite/tessera-models/tree/dce41fb15452eeec1bc965c62fc319aff3646ff2), 13,514,518 bytes, 56 output channels | `6e9dd5921b13b9d1bc41effe46ce6e6b33ea342cd501ed7481c6ffe148958eb6` |
+| Hardhat and no-hardhat | [ND PPE YOLO11s](https://huggingface.co/nduka1999/nd_ppe_yolo11s/tree/90f3e8915ef403dbbc77bb6ba713916321e2970f), 37,934,347 bytes, 9 channels | `f3d600afc077aac988a25f6f51a04f80a81857fa30943fc91fb11eebc0afe1e4` |
+| Vest and no-vest | [SafetyVision v2](https://huggingface.co/ayushgupta7777/safetyvision-yolov8/tree/56a71758b55f0e9f2b4b2d6b51a779a1f882da10/v2), 44,764,727 bytes, 17 channels | `ea18ae903a566e8fa76f3ee1c503075522dca269269315e9c862efa170430b35` |
+
+### Development comparison on 200 validation images
+
+The local November [Construction-PPE](https://docs.ultralytics.com/datasets/detect/construction-ppe/) archive contains collected and generated images and mixed annotation methods. The results below come from the local file, not the website's latest release. One-to-one, confidence-sorted same-class matches require box intersection over union ≥0.50. Person confidence ≥0.40 and PPE ≥0.45. See [evaluation code](../backend/evaluate.py). The split informed selection. It is not an independent final test set. Training overlap is unknown.
+
+| Selected output | Labels | Predictions | Matched | Precision | Recall |
+|---|---:|---:|---:|---:|---:|
+| Person | 481 | 308 | 305 | 99.0% | 63.4% |
+| Hardhat | 294 | 220 | 160 | 72.7% | 54.4% |
+| Missing hardhat | 179 | 63 | 51 | 81.0% | 28.5% |
+| Vest | 340 | 218 | 216 | 99.1% | 63.5% |
+| Missing vest | 130 | 53 | 48 | 90.6% | 36.9% |
+
+SafetyVision alone matched 8 people and 6 missing helmets. The alternative ND model matched 51 missing helmets with zero vest predictions. The combined model retains the better source for each task. **Most missing items were missed.** Neither these object-level results nor repeated stills validate live worker-level association or safety. A missing box must never imply compliance.
+
+All three graphs executed on CUDA and separately on forced CPU, verified by profiling. A combined GPU run during concurrent testing measured preprocessing, inference and postprocessing at 58.35 ms median and 230.5 ms p95. A standalone repeat after the visibility adjustment measured 83.65 ms median and 177.65 ms p95. This excludes tracking, evidence, rendering and transport. Cold start and site lighting warrant separate measurement. The repeat had 65 uncertain helmet assessments and 76 uncertain vest assessments among 308 candidate people. These counts measure uncertainty only.
+
+## Archived Phase 0 research · 22 December 2026
+
+The remaining text records original hypotheses and selection criteria before implementation.
 
 A detector finds objects. A tracker links observations across time. A safety rule decides whether there is enough evidence to alert. A model can find a hard hat on a table and still tell us nothing about the person next to it.
 

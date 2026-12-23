@@ -1,6 +1,6 @@
 # How one camera becomes a reviewable alert
 
-**Design only.** SafeSight uses a modular monolith. One local backend owns the hardware. Its internal modules have different jobs and test boundaries. A browser can close without ending monitoring. A second viewer shares the existing capture, analysis and encoding.
+**Reference architecture.** The [pre-event implementation map](IMPLEMENTATION.md) distinguishes working paths from design targets. One local backend owns the hardware. A browser can close without ending monitoring. A second viewer shares the existing capture, analysis and encoding.
 
 ## System flow
 

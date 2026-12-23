@@ -1,5 +1,12 @@
 # External resources and declaration register
 
+## Used by the independent pre-event build · 22–23 December 2026
+
+- OpenAI Codex assisted with code, local commands, integration, model selection, testing, documentation and UI inspection. No generated detections or simulated telemetry enter the operator database. Round 1 remains separate.
+- [Backend dependencies](../backend/pyproject.toml) and [resolved packages](../backend/uv.lock) cover FastAPI, Uvicorn, SQLAlchemy, Alembic, Argon2, OpenCV, NumPy, PyTorch, ONNX Runtime, Ultralytics ByteTrack, psutil and ReportLab. [Frontend packages](../frontend/package.json) and [lockfile](../frontend/package-lock.json) include React, Vite, TypeScript, Tailwind, Lucide, Inter Variable, TanStack Query, React Router, React Hook Form, Zod, Konva, Recharts, Playwright and Vitest. The local Button uses the [shadcn/ui](https://ui.shadcn.com/docs/components/button) variant approach. Check original licence files before redistribution.
+- [Pinned model list, credits and test results](MODEL_CARD.md). All three ONNX files contain AGPL-3.0 metadata. The [ND PPE card](https://huggingface.co/nduka1999/nd_ppe_yolo11s) additionally displays an MIT tag. The conflict, training data rights and redistribution terms need review. No model binaries or dataset files are committed. No competition eligibility is implied.
+- Ultralytics, [Construction-PPE](https://docs.ultralytics.com/datasets/detect/construction-ppe/), November 2026 archive retrieved from the [release](https://github.com/ultralytics/assets/releases/download/v0.0.0/construction-ppe.zip) for development evaluation. SHA-256 `e5817aa9c73f33e525d76ca6bc6af4e4eac9dcea9bcfef1cfd1a71c09fbc1232`. The 200 validation images include human-collected and generated examples. See the archive's README and LICENSE for attribution and terms. Test images and annotated derivatives stay in private test directories.
+
 **Inventory as of 22 December 2026.** Distinguish research inputs from dependencies actually shipped. No competition code, model binary, copied application implementation, dataset images, paid API, hosted inference service or camera footage was used to build a prototype in Phase 0.
 
 ## Used for planning

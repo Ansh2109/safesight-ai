@@ -1,6 +1,49 @@
 # Acceptance and measurement plan
 
-**Execution status • All application tests and benchmarks are unrun.** Environment inventory and documentation reviews are separate from product verification. Use [A1–A3](PRD.md) as the release gates.
+**23 December 2026 · Independent pre-event results**. See [progress](PROGRESS.md) for observed counts and [model card](MODEL_CARD.md) for accuracy limits. The original scenarios below remain acceptance targets. Only tests explicitly recorded in progress have been executed. The guided physical check remains open by user choice.
+
+## Reproduce from this Windows project folder
+
+Use a local PowerShell console. The tests create temporary databases and never require the operator's password. A blocked loopback socket can stall Windows asyncio in a restricted sandbox.
+
+```powershell
+. .\scripts\env.ps1
+Push-Location backend
+& $Python -m ruff check .
+& $Python -m ruff format --check .
+& $Python -m pytest -q tests
+& $Python -m app.inference
+Pop-Location
+Push-Location frontend
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run format:check
+npm.cmd run test:unit
+npm.cmd run build
+npm.cmd run test:e2e -- dashboard
+Pop-Location
+.\scripts\start.ps1 -Check
+```
+
+Optional real inputs follow. The dataset commands expect the local November 2026 archive at `.cache\construction-ppe.zip`. Different releases may have different splits. The webcam test starts the real device and can save local incident evidence in `.cache\temp\browser-*`. It expects this GPU. Stop other camera users first.
+
+```powershell
+. .\scripts\env.ps1
+$env:SS_DATASET='1'
+Push-Location backend
+& $Python evaluate.py
+& $Python -m pytest -q -s tests
+Pop-Location
+Push-Location frontend
+npm.cmd run test:e2e -- evidence
+$env:SS_CAMERA='1'
+$env:SS_ANALYSIS='1'
+npm.cmd run test:e2e -- webcam
+Pop-Location
+Remove-Item Env:SS_CAMERA,Env:SS_ANALYSIS,Env:SS_DATASET
+```
+
+For physical scenarios use the [guided launcher](../Guided%20check.cmd). Check the real clothing at each stage. Include a held helmet and two consenting participants in separate follow-up tests. Never ask workers to remove equipment where it is required. Record consent, lighting, distance, counts, evidence quality, association errors, unknowns and latencies locally.
 
 ## Automated layers after kickoff
 
