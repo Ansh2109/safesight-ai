@@ -52,3 +52,7 @@ At first use, record date, resource name, exact version or commit, source URL, a
 Suggested planning disclosure, to adapt to actual team use
 
 > We used OpenAI Codex for environment inspection, public-source research and the initial product and architecture plans. We reviewed published PPE model and dataset metadata. No competition application or prototype was built during this planning work.
+
+## 23 December 2026 · Offline tracking test
+
+[People waiting to cross the street](https://commons.wikimedia.org/wiki/File:People_waiting_to_cross_the_street.webm) by Amada44, 20 December 2015, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Unmodified [source video](https://upload.wikimedia.org/wikipedia/commons/d/d2/People_waiting_to_cross_the_street.webm) in the ignored A: cache. The test samples it, overlays tracks and a test polygon, then discards its temporary evidence. No footage is distributed. No worker identity labels or PPE ground truth. Codex assisted with implementation and testing.

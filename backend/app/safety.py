@@ -4,60 +4,10 @@ import cv2
 import numpy as np
 
 from . import incidents
+from .association import association, thresholds
 from .inference import MODEL
 
 PRIORITY = ["Low", "Medium", "High", "Critical"]
-ITEMS = {
-    3: ("helmet", "COMPLIANT"),
-    7: ("helmet", "VIOLATION"),
-    12: ("vest", "COMPLIANT"),
-    9: ("vest", "VIOLATION"),
-}
-
-
-# Selected on the development split. Keep existing cameras on their manual setting.
-def thresholds(policy):
-    if policy.get("profile") == "sensitive":
-        return {3: 0.45, 7: 0.35, 12: 0.25, 9: 0.30}
-    return {key: policy["confidence"] for key in ITEMS}
-
-
-def association(tracks, boxes, threshold):
-    matches = {}
-    for x1, y1, x2, y2, score, k, *_ in boxes:
-        if k not in ITEMS or score < (threshold[k] if isinstance(threshold, dict) else threshold):
-            continue
-        kind, state = ITEMS[k]
-        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-        candidates = []
-        for track, (rect, conf) in tracks.items():
-            a, b, c, d = rect
-            w, h = c - a, d - b
-            if w < 20 or h < 65 or conf < 0.35:
-                continue
-            rx, ry = (cx - a) / w, (cy - b) / h
-            if not 0.06 < rx < 0.94:
-                continue
-            if kind == "helmet":
-                if not -0.04 < ry < 0.29 or (y2 - y1) > 0.49 * h or (x2 - x1) > 1.05 * w:
-                    continue
-                expected = 0.1
-            else:
-                if not 0.18 < ry < 0.72 or y2 - y1 < 0.12 * h:
-                    continue
-                expected = 0.4
-            area = max(0, min(x2, c) - max(x1, a)) * max(0, min(y2, d) - max(y1, b))
-            ratio = area / max(1, (x2 - x1) * (y2 - y1))
-            if ratio > 0.58:
-                candidates.append((abs(rx - 0.5) * 0.5 + abs(ry - expected) + 1 - ratio, track))
-        candidates.sort()
-        if not candidates or (len(candidates) > 1 and candidates[1][0] - candidates[0][0] < 0.16):
-            continue
-        key = (candidates[0][1], kind)
-        evidence = matches.setdefault(key, {})
-        if state not in evidence or score > evidence[state][0]:
-            evidence[state] = (float(score), [float(v) for v in (x1, y1, x2, y2)])
-    return matches
 
 
 def membership(rect, shape, points):
@@ -71,15 +21,17 @@ def membership(rect, shape, points):
     )
 
 
-def evaluate(img, tracks, boxes, zones, p, visible=None):
-    matches = association(tracks, boxes, thresholds(p))
+def evaluate(img, tracks, boxes, zones, p, visible=None, previous=None):
+    rejected = {}
+    matches = association(tracks, boxes, thresholds(p), visible, rejected)
+    current = {}
     observations = {}
     workers = []
-    _h, _w = img.shape[:2]
+    _, width = img.shape[:2]
     zones = sorted([z for z in zones if z["enabled"]], key=lambda z: (-z["priority"], z["id"]))
     for track, (rect, score) in tracks.items():
-        _x, y, _r, b = rect
-        feet, head, torso = (visible or {}).get(track, [True, True, True])
+        x, y, right, b = rect
+        feet, head, torso = (visible or {}).get(track, [True, True, True])[:3]
         inside = []
         uncertain = False
         breaches = []
@@ -112,13 +64,34 @@ def evaluate(img, tracks, boxes, zones, p, visible=None):
                 state, reason = "EXEMPT", "Outside policy"
             elif not (head if kind == "helmet" else torso):
                 reason = "Body region hidden"
-            elif (kind == "helmet" and y <= 2) or (kind == "vest" and b - y < 90):
+            elif (
+                x <= 1
+                or right >= width - 1
+                or (kind == "helmet" and y <= 2)
+                or (kind == "vest" and b - y < 90)
+            ):
                 reason = "Cropped or small"
             elif len(choices) > 1:
                 reason = "Conflicting evidence"
+            elif (track, kind) in rejected:
+                reason = rejected[track, kind]
             elif choices:
                 state, (conf, box) = next(iter(choices.items()))
                 reason = "Explicit missing class" if state == "VIOLATION" else "Worn region"
+                if previous is not None:
+                    # Suppress one frame of abrupt reassignment. Never fill missing evidence.
+                    key = (track, kind)
+                    cx = ((box[0] + box[2]) / 2 - x) / (right - x)
+                    cy = ((box[1] + box[3]) / 2 - y) / (b - y)
+                    current[key] = (state, cx, cy)
+                    old, ox, oy = previous.get(key, current[key])
+                    if old != state or abs(cx - ox) > 0.32 or abs(cy - oy) > 0.19:
+                        state, conf, box, reason = (
+                            "UNKNOWN",
+                            0,
+                            None,
+                            "Waiting for consistent evidence",
+                        )
             worker[kind] = {
                 "state": state,
                 "confidence": round(conf, 3),
@@ -128,6 +101,9 @@ def evaluate(img, tracks, boxes, zones, p, visible=None):
             if state != "EXEMPT":
                 observations[track, "Missing " + kind, ""] = (state, conf, zone)
         workers.append(worker)
+    if previous is not None:
+        previous.clear()
+        previous.update(current)
     return workers, observations
 
 

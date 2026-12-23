@@ -24,6 +24,7 @@ class Analysis:
 
     def reset(self):
         self.episodes = safety.Episodes(self.feed.id, self.session)
+        self.previous_items = {}
         self.image = None
         self.times = deque(maxlen=40)
         self.last_sample = 0
@@ -47,7 +48,7 @@ class Analysis:
                     if self.prev:
                         incidents.interrupt(self.session)
                         self.reset()
-                        tracker = Tracker()
+                        tracker.reset()
                     self.stats = {"state": "Paused", "warning": "Waiting for clear, fresh video."}
                     self.feed.cancel.wait(0.1)
                     continue
@@ -60,7 +61,7 @@ class Analysis:
                         if current is not None:
                             incidents.interrupt(self.session)
                             self.reset()
-                            tracker = Tracker()
+                            tracker.reset()
                         current = settings["revision"]
                         zones = rules.zones(self.feed.id)
                     refresh = clock() + 0.4
@@ -82,7 +83,13 @@ class Analysis:
                     continue
                 tracks = tracker.update(boxes, img)
                 people, obs = safety.evaluate(
-                    img, tracks, boxes, zones, settings["policy"], tracker.visible
+                    img,
+                    tracks,
+                    boxes,
+                    zones,
+                    settings["policy"],
+                    tracker.visible,
+                    self.previous_items,
                 )
                 label = (
                     datetime.fromtimestamp(wall, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")

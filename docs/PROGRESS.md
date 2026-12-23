@@ -49,6 +49,10 @@ Both settings missed most missing items. Use human review. See the [model result
 
 **Final live integration check.** Chrome decoded 20 distinct 1280 × 720 images. The RTX 4060 processed 7.5 frames per second, matching the webcam in that sample and below the 10 fps target. Across 20 distinct model samples, median inference time was 42 ms and the 95th percentile was 46.3 ms. Capture to annotated JPEG took 62 ms median and 63 ms at the 95th percentile. These times exclude browser delivery. The test database recorded 20 unknown PPE item observations, zero confirmed violations and zero incidents. The automated run did not establish what anyone wore. The guided exercise remains open.
 
+### Phase 4 · Follow each worker
+
+23 December 2026 · Three new controlled tests passed for ByteTrack motion, brief loss, separate sessions, resets, pose coordinates, cropping, hand proximity and evidence changes. The real-model check on public stills again produced separate missing helmet and missing vest incidents. Seven track numbers appeared in at least 30 of 36 sampled frames of a public street recording. This counts repeated numbers only. Longer exploratory playback showed apparent swaps during crowding. Human-labelled tracking accuracy, real workers holding helmets and the controlled live exercise remain open.
+
 ### Whole project in order
 
 A phase is a development step. **P0** means all the features needed for the first working demonstration. Phase 1 is one part of P0.
@@ -59,7 +63,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 1 | Get the app running | **Complete.** All 7 checks passed. |
 | 2 | Show the real webcam | **3/3 checks passed.** Two viewers and reopening worked on this laptop. |
 | 3 | Detect helmets and vests | **5/5 execution checks passed.** Accuracy is limited. Physical scenarios are still pending. |
-| 4 | Follow individual workers | **Partly verified.** IDs stayed stable on repeated images. Moving workers still need testing. |
+| 4 | Follow individual workers | **Implemented and tested offline.** Real motion, controlled overlap, resets and PPE checks. Physical checks remain. |
 | 5 | Draw and monitor restricted areas | **Partly verified.** Drawing worked on the webcam. A public image triggered an alert. Physical entry and exit remain to be checked. |
 | 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
 | 7 | Send alerts to the dashboard | **Working in tests.** Two Chrome tabs received the same event. The full live demonstration remains open. |

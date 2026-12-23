@@ -90,7 +90,18 @@ def people(output, transform):
     boxes = []
     for i in cv2.dnn.NMSBoxes(coords.tolist(), candidates[:, 4].tolist(), 0.1, 0.5, top_k=400):
         a, b, c, d = coords[i]
-        points = candidates[i, 5:].reshape(17, 3)
+        points = candidates[i, 5:].reshape(17, 3).copy()
+        points[:, :2] = (points[:, :2] - [x, y]) / s
+        outside = ((points[:, :2] < 0) | (points[:, :2] >= [w, h])).any(axis=1)
+        points[outside, 2] = 0
+        if (
+            not np.isfinite(points).all()
+            or a + c <= x
+            or b + d <= y
+            or a >= x + w * s
+            or b >= y + h * s
+        ):
+            continue
         feet = points[15:17, 2].max() > 0.45
         head = points[:5, 2].max() > 0.45
         torso = points[5:7, 2].min() > 0.4
@@ -105,9 +116,10 @@ def people(output, transform):
                 feet,
                 head,
                 torso,
+                *points.ravel(),
             ]
         )
-    return np.array(boxes, dtype=np.float32).reshape(-1, 9)
+    return np.array(boxes, dtype=np.float32).reshape(-1, 9 + 17 * 3)
 
 
 def load_artifacts():
@@ -227,16 +239,24 @@ class Detector:
             # The old frame may be stale. The caller checks its age again.
             vest, pose, helmet = self._run(self.sessions, blob)
         boxes = np.vstack([decode(vest, t, {9: 9, 12: 12}), decode(helmet, t, {0: 3, 1: 7})])
-        boxes = np.pad(boxes, ((0, 0), (0, 3)))
-        boxes = np.vstack([boxes, people(pose, t)])
+        persons = people(pose, t)
+        boxes = np.pad(boxes, ((0, 0), (0, persons.shape[1] - 6)))
+        boxes = np.vstack([boxes, persons])
         return boxes, round((time.perf_counter() - start) * 1000, 1)
 
 
 class Tracker:
     def __init__(self):
+        self.highest = 0
+        self.reset()
+
+    def reset(self):
+        """Start a new matching window without reissuing a number in this session."""
         from ultralytics.engine.results import Boxes
         from ultralytics.trackers.byte_tracker import BYTETracker
 
+        self.offset = self.highest
+        self.visible = {}
         self.boxes = Boxes
         self.impl = BYTETracker(
             SimpleNamespace(
@@ -252,8 +272,17 @@ class Tracker:
     def update(self, dets, img):
         persons = dets[dets[:, 5] == 11]
         tracks = self.impl.update(self.boxes(persons[:, :6], img.shape[:2]), img)
-        self.visible = {int(t[4]): persons[int(t[7]), 6:].tolist() for t in tracks}
-        return {int(t[4]): ([float(x) for x in t[:4]], float(t[5])) for t in tracks}
+        result = {}
+        self.visible = {}
+        for t in tracks:
+            # ByteTrack provides identity. Use this frame's measurement for the
+            # floor test and body landmarks, never a predicted or lagging box.
+            number = self.offset + int(t[4])
+            person = persons[int(t[7])]
+            self.highest = max(self.highest, number)
+            self.visible[number] = person[6:].tolist()
+            result[number] = (person[:4].tolist(), float(person[4]))
+        return result
 
 
 detector = Detector()
