@@ -9,6 +9,9 @@
 | [Phase 1](Phase%201%20check.cmd) | Checks installation, accounts, database and dashboard | Off |
 | [Phase 2](Phase%202%20check.cmd) | Opens two independent browser sessions, stops and reopens the camera | On after you confirm, no AI or recording |
 | [Phase 3](Phase%203%20check.cmd) | Runs CPU and RTX checks and measures detections on local validation images | Off |
+| [Phase 4](Phase%204%20check.cmd) | Tests individual tracking, ambiguous PPE, public photographs and recorded motion | Off |
+| [Phase 5](Phase%205%20check.cmd) | Checks polygons, overlapping rules, a recorded entry and exit, and Chrome editing | Off |
+| [Phase 6](Phase%206%20check.cmd) | Checks deduplication, snapshot integrity, storage failure, acknowledgement, review and restart | Off |
 
 Close other camera applications before Phase 2. Run one check at a time. The physical PPE exercise is a separate activity.
 
@@ -23,9 +26,15 @@ SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-v
 5. Open **Incident center** to inspect evidence, acknowledge an alert or record a decision. **Analytics** shows the ledger and lets you export PDF and CSV. Exports and manual downloads are private files. The browser controls where they go.
 6. Click **Stop monitoring** before closing the app. Closing a tab or signing out leaves the backend monitoring. Press **Ctrl+C** in its console to stop the server.
 
+## Reviewing an incident
+
+Open **Incident center** and select a case. Compare its picture with the reported worker number, frame, time and zone. **Verified** under snapshot integrity means the saved bytes still match the recorded checksum. This says nothing about whether the AI was right. Acknowledge receipt, then use **Decision** to record your judgement. If the image is unclear, choose **Insufficient visibility** and explain why. After a lost track, **Close** records a human decision. Only a reliable clear interval counts as automatic resolution.
+
+Under **Safety zones → Camera rules**, reminders are off by default. Choose 5–3600 seconds to repeat a still-visible breach until acknowledged. A genuine new entry always alerts immediately.
+
 ## Guided physical check
 
-Run [Guided check.cmd](Guided%20check.cmd) with the main camera stopped. It opens a dedicated Chrome session on port 8019. The camera waits for **Begin camera check**. Only use consenting participants in a well-lit, safe indoor space. Have the hardhat and vest ready. The on-screen stages cover neither item, each alone, both together, entry and exit. Keep your whole body visible, including feet. The orange area is on the right of the image. Use **Stop monitoring** or close that Chrome window to end early.
+Run [Guided check.cmd](Guided%20check.cmd) with the main camera stopped. It opens a dedicated Chrome session on port 8019. The camera waits for **Begin camera check**. Only use consenting participants in a well-lit, safe indoor space. Have the hardhat and vest ready. The stages cover neither item, a held helmet, each item worn alone, both together, entry and exit. Select the optional second participant exercise before starting if two people are ready. Keep your whole body visible, including feet. The orange area is on the right of the image. Use **Stop monitoring** or close that Chrome window to end early.
 
 The guided check uses `.cache\guided-<time>` with a private test database, local incident JPEGs and after each completed stage a count file called `observations.json`. The counts reflect model output during each prompt. They do not establish what the participant actually wore. Compare the results manually. Ordinary operator records live in `storage`. These folders are excluded from Git and are readable by anyone with sufficient Windows file access. No automatic deletion or encryption is configured.
 

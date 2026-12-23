@@ -1,8 +1,8 @@
-param([Parameter(Mandatory=$true)][ValidateSet(2,3)][int]$Phase)
+param([Parameter(Mandatory=$true)][ValidateSet(2,3,4,5,6)][int]$Phase)
 . "$PSScriptRoot\env.ps1"
 $log=Join-Path $Cache "phase$Phase-check.log"
 $oldEnvironment=@{}
-foreach ($key in 'SS_DEVICE','SS_CAMERA','SS_ANALYSIS','SS_DATASET','SS_TEST_DB') {
+foreach ($key in 'SS_DEVICE','SS_CAMERA','SS_ANALYSIS','SS_DATASET','SS_TEST_DB','SS_MOTION') {
     $oldEnvironment[$key]=[Environment]::GetEnvironmentVariable($key)
 }
 "SafeSight Phase $Phase | $(Get-Date -Format s)" | Out-File -LiteralPath $log -Encoding utf8
@@ -31,7 +31,7 @@ try {
         $env:SS_CAMERA='1'
         Invoke-VisionCheck '[3/3] Two Chrome viewers, stop and reopen the webcam' npm.cmd @('run','test:e2e','--','preview.spec.ts')
         Write-Host 'Preview checks passed. The camera has stopped.'
-    } else {
+    } elseif ($Phase -eq 3) {
         Write-Host 'Phase 3 | Local models | Webcam stays off'
         Set-Location "$Root\backend"
         Invoke-VisionCheck '[1/5] Model verification, coordinates and failure handling' $Python @('-m','pytest','-q','tests/test_detection.py')
@@ -54,6 +54,30 @@ try {
             Write-Host "$name | standard $($baseline.matched)/$($baseline.labels) | sensitive $($other.matched)/$($other.labels)"
         }
         Write-Host 'These checks verify execution. Review missed objects and false detections before using any result.'
+    } else {
+        Write-Host "Phase $Phase | Isolated tests | Webcam stays off"
+        $env:SS_DEVICE='auto'
+        $env:SS_MOTION='1'
+        $env:SS_DATASET='1'
+        Set-Location "$Root\backend"
+        if ($Phase -eq 4) {
+            Invoke-VisionCheck '[1/3] Temporary IDs, occlusion, pose and carried helmet geometry' $Python @('-m','pytest','-q','tests/test_tracking.py','tests/test_detection.py')
+            Invoke-VisionCheck '[2/3] Actual models on public PPE photographs' $Python @('-m','pytest','-q','-s','tests/test_models.py')
+            Invoke-VisionCheck '[3/3] ByteTrack on a public street recording' $Python @('-m','pytest','-q','-s','tests/test_motion.py')
+        } elseif ($Phase -eq 5) {
+            Invoke-VisionCheck '[1/4] Polygon validation, resizing and overlapping rules' $Python @('-m','pytest','-q','tests/test_zones.py')
+            Invoke-VisionCheck '[2/4] Recorded entry, exit and clearance' $Python @('-m','pytest','-q','-s','tests/test_motion.py')
+            Set-Location "$Root\frontend"
+            Invoke-VisionCheck '[3/4] Build dashboard' npm.cmd @('run','build')
+            Invoke-VisionCheck '[4/4] Resize, full screen, undo and save in Chrome' npm.cmd @('run','test:e2e','--','zones.spec.ts')
+        } else {
+            Invoke-VisionCheck '[1/4] Episodes, migration, evidence failures, access and restart' $Python @('-m','pytest','-q','tests/test_safety.py','tests/test_incidents.py','tests/test_capture.py')
+            Set-Location "$Root\frontend"
+            Invoke-VisionCheck '[2/4] Reminder and event rules' npm.cmd @('run','test:unit')
+            Invoke-VisionCheck '[3/4] Build dashboard' npm.cmd @('run','build')
+            Invoke-VisionCheck '[4/4] Public image alert, snapshot, review and closure' npm.cmd @('run','test:e2e','--','evidence.spec.ts')
+        }
+        Write-Host 'Automated checks passed. Physical PPE and entry scenarios still require a supervised exercise.'
     }
 } catch {
     Write-Host "$_" -ForegroundColor Red

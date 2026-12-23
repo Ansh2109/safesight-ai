@@ -10,6 +10,11 @@ Run one launcher at a time with the guided test closed. The normal operator data
 |---|---|---|
 | [Phase 2](../Phase%202%20check.cmd) | Webcam after confirmation, two independent Chrome contexts, no AI or automatic snapshots | `.cache/phase2-check.log` |
 | [Phase 3](../Phase%203%20check.cmd) | Three verified local models, forced CPU, CUDA, the cached labelled archive, no webcam | `.cache/phase3-check.log` |
+| [Phase 4](../Phase%204%20check.cmd) | Controlled geometry, installed ByteTrack, public PPE images and a public video | `.cache/phase4-check.log` |
+| [Phase 5](../Phase%205%20check.cmd) | Boundary, aspect ratio, overlap, recorded crossing and offline Chrome editor | `.cache/phase5-check.log` |
+| [Phase 6](../Phase%206%20check.cmd) | Timers, deduplication, storage errors, permissions, old database upgrade, Chrome review using real detections on public images | `.cache/phase6-check.log` |
+
+The Phase 4–6 launchers keep the webcam off. They require local files already cached on this laptop. On another machine, review [source and attribution](EXTERNAL_RESOURCES.md) first. The public street clip belongs at `.cache/street.webm`. [The motion test](../backend/tests/test_motion.py) verifies SHA-256 before decoding. It samples every third frame through frame 108 and uses media time. A narrow test strip was chosen on the same clip. The first sample may be uncertain. A clear outside reading, entry, one saved case and a sustained exit are required. This checks integration on recorded movement. It cannot establish industrial safety, identity accuracy, or a physical floor boundary. The timed tests with deliberate inputs stay in scratch databases.
 
 Phase 3 writes `.cache/ppe-val-sensitive.json` with matched public source coordinates, thresholds, timings and counts for both settings. The original archive and pinned hashes are listed in [credits](EXTERNAL_RESOURCES.md). To reproduce the threshold sweep on training data run `& $Python evaluate.py --split train --stride 4` in backend after sourcing the environment. The optional live test below measures capture to annotated JPEG time, excluding browser transport. It collects distinct processed frame IDs to avoid counting duplicate status samples.
 
@@ -43,6 +48,7 @@ Optional real inputs follow. The dataset commands expect the local November 2026
 ```powershell
 . .\scripts\env.ps1
 $env:SS_DATASET='1'
+$env:SS_MOTION='1'
 Push-Location backend
 & $Python evaluate.py
 & $Python -m pytest -q -s tests
@@ -56,7 +62,7 @@ Pop-Location
 Remove-Item Env:SS_CAMERA,Env:SS_ANALYSIS,Env:SS_DATASET
 ```
 
-For physical scenarios use the [guided launcher](../Guided%20check.cmd). Check the real clothing at each stage. Include a held helmet and two consenting participants in separate follow-up tests. Never ask workers to remove equipment where it is required. Record consent, lighting, distance, counts, evidence quality, association errors, unknowns and latencies locally.
+For physical scenarios use the [guided launcher](../Guided%20check.cmd). Check the real clothing at each stage. Test a held helmet and select the extra walking stage when two consenting people are available. Never remove equipment where it is required. Keep consent, lighting, distance, evidence quality and errors local. Each stage records aggregate readings in `observations.json` including temporary track numbers, uncertain floor readings and frames with multiple people. The completed run writes case references in `incidents.json`. Compare them with the actual exercise. Do not count the prompts themselves as ground truth.
 
 ## Automated layers after kickoff
 

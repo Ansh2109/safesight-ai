@@ -2,7 +2,13 @@
 
 ## Start here · 23 December 2026
 
-**Phase 1 passed 7/7 foundation checks. Phase 2 passed 3/3 webcam checks. Phase 3 passed 5/5 model execution checks.** Real-world accuracy still needs work. A passed model check means the code ran and produced measurable results. It does not guarantee that every missing helmet or vest will be detected.
+**Implemented through Phase 6.** The automated checks passed. **Physical validation is still open.** This independent pre-event build has five later phases, 7 through 11. The latest live check recorded only uncertain PPE readings. Never treat these readings as proof of safety.
+
+| Check | What passed | What remains |
+|---|---|---|
+| [Phase 4 · 3/3](../Phase%204%20check.cmd) | ByteTrack, controlled PPE geometry, real models on public photographs and a moving scene | Verify actual worn and carried PPE and two moving participants. |
+| [Phase 5 · 4/4](../Phase%205%20check.cmd) | Polygon rules, recorded entry and clearance, build and offline editor. Live editing passed separately. | Walk into and out of a harmless test area on the actual webcam. |
+| [Phase 6 · 4/4](../Phase%206%20check.cmd) | Incident lifecycle, evidence, review, reminders, restart, browser integration and database upgrade | Compare staged incidents and their pictures with what happened. |
 
 ### Phase 1 step by step
 
@@ -47,7 +53,7 @@ To repeat the checks, double-click [Phase 1 check.cmd](../Phase%201%20check.cmd)
 
 Both settings missed most missing items. Use human review. See the [model results](MODEL_CARD.md) for precision, recall, performance and limitations.
 
-**Final live integration check.** Chrome decoded 20 distinct 1280 × 720 images. The RTX 4060 processed 7.5 frames per second, matching the webcam in that sample and below the 10 fps target. Across 20 distinct model samples, median inference time was 42 ms and the 95th percentile was 46.3 ms. Capture to annotated JPEG took 62 ms median and 63 ms at the 95th percentile. These times exclude browser delivery. The test database recorded 20 unknown PPE item observations, zero confirmed violations and zero incidents. The automated run did not establish what anyone wore. The guided exercise remains open.
+**Phase 3 live integration check.** Chrome decoded 20 distinct 1280 × 720 images. The RTX 4060 processed 7.5 frames per second, matching the webcam in that sample and below the 10 fps target. Across 20 distinct model samples, median inference time was 42 ms and the 95th percentile was 46.3 ms. Capture to annotated JPEG took 62 ms median and 63 ms at the 95th percentile. These times exclude browser delivery. The test database recorded 20 unknown PPE item observations, zero confirmed violations and zero incidents. The automated run did not establish what anyone wore. The guided exercise remains open.
 
 ### Phase 4 · Follow each worker
 
@@ -58,6 +64,14 @@ Both settings missed most missing items. Use human review. See the [model result
 23 December 2026 · Six new geometry and rule checks passed. On the public recording a test strip produced one entry at frame 24 and a reliable exit after the clearance interval. The first test wrongly expected the very first floor point to be clearly outside. It was close to the edge. We now require a clear outside observation before entry and after exit.
 
 The first camera attempt returned one distinct, low-light image and analysis paused. After the user adjusted the light, Chrome decoded 20 distinct 1280 × 720 frames and the RTX 4060 ran at 7.4 fps. Across 20 samples inference took 41.9/49.8 ms median/p95 and capture to JPEG took 47/63 ms. Drawing, resizing, full screen, cancelling navigation, inserting, undoing, editing and deleting worked on the real view. The app recorded 22 unknown item samples, zero known and zero incidents in the test database. Session stopped. The separate offline check initially matched both a button and a hint. It now selects the button by role.
+
+### Phase 6 · Review each incident and its evidence
+
+23 December 2026 · A continuous violation has one ID. Uncertainty interrupts pending checks. A lost worker requires review. When that track becomes visible again the same open case can resume. Reliable clearance allows a new episode. Each new case records time, confirmation frame, applied policy, contributing polygons and a checked JPEG when available. Reviews can flag insufficient visibility. The incident center filters by camera, zone, dates in India, category, priority, lifecycle and review result. Archived-zone history is searchable.
+
+Six new incident tests covered timed gaps, duplicate prevention, acknowledgement, reminders, return from review, stale input, re-entry, exact confirmation pixels and timestamp, altered bytes, failed writes, rollback, permissions, signed-in review after restart and upgrade from schema 002. The Chrome review test initially timed out looking up a zone by label. The corrected selector uses the accessible dropdown role. The test passed on its own and with the dashboard and zone tests. Two tabs received the same public-image incident. The Phase 6 check measured about 30 ms from the recorded event timestamp to receipt in Chrome. This is a single sample.
+
+**Final checks.** All 34 backend tests passed with both real-input options enabled. Ruff, formatting, TypeScript, ESLint, three frontend unit checks, production build, three offline Chrome tests and all three new Windows launchers passed. The startup check and guide landing page passed without opening a camera. The production bundler warned about the main JavaScript file exceeding 500 kB. The live editor test described above preceded the Phase 6 storage and review changes. The guide now includes a held helmet and an optional two-person stage. No guided stage was run. Existing operator records were left in place. Schema 003 applies on next normal startup.
 
 ### Whole project in order
 
@@ -71,7 +85,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 3 | Detect helmets and vests | **5/5 execution checks passed.** Accuracy is limited. Physical scenarios are still pending. |
 | 4 | Follow individual workers | **Implemented and tested offline.** Real motion, controlled overlap, resets and PPE checks. Physical checks remain. |
 | 5 | Draw and monitor restricted areas | **Live editor and recorded crossing tested.** A staged physical entry and exit remain open. |
-| 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
+| 6 | Save incidents and pictures | **4/4 automated checks passed.** Evidence, review, storage errors and upgrade tested in isolated storage. |
 | 7 | Send alerts to the dashboard | **Working in tests.** Two Chrome tabs received the same event. The full live demonstration remains open. |
 | 8 | Add other camera sources | **Partial.** Local device selection exists. Network cameras and recordings remain open. |
 | 9 | Show trends and export reports | **Partial.** Analytics, CSV and PDF work. More analysis is planned. |
