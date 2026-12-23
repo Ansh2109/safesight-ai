@@ -2,6 +2,8 @@
 
 **Independent pre-event build · 23 December 2026 · Windows · Branch `pre-event`**
 
+**Start here** · [See each phase in order](docs/PROGRESS.md) · [Check Phase 1 on this laptop](Phase%201%20check.cmd) · [Open SafeSight](SafeSight.cmd)
+
 SafeSight runs on this laptop. It shows webcam video, checks hardhats and high-visibility vests, and watches a floor area you draw. Confirmed events produce alerts and time-stamped pictures for human review. It can miss violations or raise incorrect alerts. Never use it as a substitute for a safety officer or an interlock.
 
 ## Start on this laptop

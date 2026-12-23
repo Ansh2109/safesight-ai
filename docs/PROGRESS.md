@@ -1,5 +1,48 @@
 # Progress and handoff
 
+## Start here · 23 December 2026
+
+**Phase 1 is complete. All 7 foundation checks passed.** The dashboard opens, the server responds, and accounts survive a restart. The webcam stayed off during this check.
+
+### Phase 1 step by step
+
+| Step | What we built | How we checked it | Result |
+|---|---|---|---|
+| 1 | Project folders | Found the server, website, database setup and launch files. | ✓ Passed |
+| 2 | Separate Python environment | Confirmed the project uses its own Python 3.12 on A:. | ✓ Passed |
+| 3 | Required software | Checked the installed Python and website packages. | ✓ Passed |
+| 4 | React website | Built the dashboard successfully from its source files. | ✓ Passed |
+| 5 | Database | Created a test account, restarted the app and signed back in with the same account. | ✓ Passed |
+| 6 | Server and login | Checked server health, sign-in, sign-out and blocked unauthorised access. | ✓ Passed |
+| 7 | Connected dashboard | Opened Chrome, signed in, changed a setting, refreshed and verified the saved value. | ✓ Passed |
+
+To repeat the checks, double-click [Phase 1 check.cmd](../Phase%201%20check.cmd) in the project folder. To use the app, open [SafeSight.cmd](../SafeSight.cmd).
+
+### Whole project in order
+
+A phase is a development step. **P0** means all the features needed for the first working demonstration. Phase 1 is one part of P0.
+
+| Phase | Goal | Where we are |
+|---|---|---|
+| 0 | Decide what to build | **Complete.** Requirements and technical plan saved. |
+| 1 | Get the app running | **Complete.** All 7 checks passed. |
+| 2 | Show the real webcam | **Working.** Chrome displayed changing 1280 × 720 video. Reconnection was tested with a controlled camera failure. |
+| 3 | Detect helmets and vests | **Needs improvement.** The GPU runs the models. They still miss many missing items. |
+| 4 | Follow individual workers | **Partly verified.** IDs stayed stable on repeated images. Moving workers still need testing. |
+| 5 | Draw and monitor restricted areas | **Partly verified.** Drawing worked on the webcam. A public image triggered an alert. Physical entry and exit remain to be checked. |
+| 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
+| 7 | Send alerts to the dashboard | **Working in tests.** Two Chrome tabs received the same event. The full live demonstration remains open. |
+| 8 | Add other camera sources | **Partial.** Local device selection exists. Network cameras and recordings remain open. |
+| 9 | Show trends and export reports | **Partial.** Analytics, CSV and PDF work. More analysis is planned. |
+| 10 | Add advanced features | **Deferred.** Replay, heatmaps and external notifications can wait. |
+| 11 | Verify the full system | **In progress.** Automated checks passed. Controlled live checks remain. |
+
+**Next physical check, when you are ready.** Open [Guided check.cmd](../Guided%20check.cmd) in a safe indoor space. Test the helmet, vest and restricted area. You chose to do this later. The earlier live test could not confidently judge the equipment.
+
+### Technical history
+
+The detailed notes below are in reverse date order. The first attempt to run the new checker stopped when Windows PowerShell treated a package tool's progress message as an error. The checker now uses each program's exit code. The complete rerun passed all seven steps, including the new database restart test.
+
 ## 23 December 2026 IST · Independent local build available for review
 
 **Current status.** The P0 application paths run. The physical acceptance gate is open. Use [SafeSight.cmd](../SafeSight.cmd) for normal monitoring and [Guided check.cmd](../Guided%20check.cmd) for an isolated exercise. See [implementation](IMPLEMENTATION.md), [test commands](TESTING.md), [measured limits](MODEL_CARD.md) and [credits](EXTERNAL_RESOURCES.md).
@@ -35,7 +78,7 @@ Implemented authenticated single-owner camera capture, local registry, shared MJ
 
 The user authorised immediate development for this separate build. Git branch `pre-event` began with a dated record of existing planning work. Python 3.12.16, npm dependencies and generated locks are on A:. The React production build succeeded. The technical references remain applicable. The scheduling notes below describe the original event plan.
 
-## Completed
+## Historical Phase 0 planning work
 
 - Inspected the initially empty `A:\hackanthin` workspace, Windows hardware, installed tools, camera device status, default Python packages, free storage and runtime CUDA status. [Detailed findings](ENVIRONMENT.md).
 - Reviewed [competition timing and template](COMPETITION.md). Captured requirements, acceptance criteria, architecture, data model, interfaces, security, milestones, risks, model candidates, external credits, practical test scenarios and demonstration sequence. [Index](../README.md).
@@ -53,7 +96,7 @@ The user authorised immediate development for this separate build. Git branch `p
 | Unresolved | Selection and kickoff authorisation, checkpoint permission/provenance, actual runtime compatibility, camera access and mode, labelled local examples, per-class vest accuracy and measured performance. All proposed defaults need calibration. |
 | Tests | Hardware and package inventory only. No application, unit, integration, browser, webcam, CUDA execution, AI, accuracy or benchmark tests run. All 18 practical scenarios remain unrun. |
 
-## Pending work
+## Original Phase 0 to-do list (historical)
 
 - Before the event, complete the registered team fields, record the video, place its accessible link on slide 8 and check the exported presentation PDF. Review any updated rules and clarify existing checkpoint eligibility. No portal action has been performed.
 - At the organiser's actual start, initialise the repository, identify pre-existing planning work and implement Phase 1 from [the plan](PLAN.md). First milestone is a reproducible isolated environment, working migration, typed health response and accessible web shell with tests.

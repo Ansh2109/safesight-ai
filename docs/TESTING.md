@@ -4,6 +4,8 @@
 
 ## Reproduce from this Windows project folder
 
+For Phase 1 alone, close the guided check and double-click [Phase 1 check.cmd](../Phase%201%20check.cmd). It runs the [seven checks](PROGRESS.md) in order, rebuilds the frontend, creates separate test accounts and starts a temporary local server on port 8019. It leaves the webcam off. If a step fails, see `.cache\phase1-check.log` before rerunning. For a terminal run without the pause, use `& '.\Phase 1 check.cmd' --no-pause`.
+
 Use a local PowerShell console. The tests create temporary databases and never require the operator's password. A blocked loopback socket can stall Windows asyncio in a restricted sandbox.
 
 ```powershell
