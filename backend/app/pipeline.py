@@ -20,6 +20,7 @@ class Analysis:
         self.image = None
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.session = feed.sid
+        self.ready = threading.Event()
         self.reset()
 
     def reset(self):
@@ -27,7 +28,8 @@ class Analysis:
         self.previous_items = {}
         self.image = None
         self.times = deque(maxlen=40)
-        self.last_sample = 0
+        self.inferences = deque(maxlen=40)
+        self.last_sample = None
         self.prev = 0
         self.skipped = 0
 
@@ -35,9 +37,13 @@ class Analysis:
         try:
             detector.load()
             tracker = Tracker()
+            self.ready.set()
             refresh = 0
             current = None
             while not self.feed.cancel.is_set():
+                # Clear before reading so arrivals during inference wake the
+                # next pass. A timeout still detects a stalled camera.
+                self.feed.analysis_frame.clear()
                 frame = self.feed.raw
                 if self.feed.sid != self.session:
                     incidents.interrupt(self.session, "Camera session changed")
@@ -50,10 +56,10 @@ class Analysis:
                         self.reset()
                         tracker.reset()
                     self.stats = {"state": "Paused", "warning": "Waiting for clear, fresh video."}
-                    self.feed.cancel.wait(0.1)
+                    self.feed.analysis_frame.wait(0.1)
                     continue
                 if self.prev == frame[0]:
-                    self.feed.cancel.wait(0.008)
+                    self.feed.analysis_frame.wait(0.1)
                     continue
                 if clock() > refresh:
                     settings = rules.settings(self.feed.id)
@@ -65,7 +71,7 @@ class Analysis:
                         current = settings["revision"]
                         zones = settings["zones"]
                     refresh = clock() + 0.4
-                seq, wall, stamp, img, _, source_session = frame
+                seq, wall, stamp, img, _, source_session, media = frame
                 if source_session != self.session:
                     continue
                 if any(z["enabled"] and not safety.calibrated(z, img.shape) for z in zones):
@@ -102,19 +108,28 @@ class Analysis:
                     tracker.visible,
                     self.previous_items,
                 )
-                label = (
+                label = (f"RECORDING {media:.2f}s   " if media is not None else "") + (
                     datetime.fromtimestamp(wall, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
                     + "   "
                     + self.feed.c["name"]
                 )
                 image = safety.annotate(img, people, zones, label)
-                self.episodes.tick(obs, frame, image, settings)
-                if stamp - self.last_sample >= 1 and people:
+                observation_time = media if media is not None else stamp
+                self.episodes.tick(
+                    obs,
+                    (seq, wall, observation_time, *frame[3:]),
+                    image,
+                    {**settings, "source": self.feed.c["source"]},
+                )
+                if (
+                    self.last_sample is None or observation_time - self.last_sample >= 1
+                ) and people:
                     counts = Counter(t[k]["state"] for t in people for k in ["helmet", "vest"])
                     with tx() as q:
                         q(
-                            """INSERT INTO samples(camera,session,created,compliant,violation,unknown)
-                        VALUES(:c,:s,:t,:a,:b,:u)""",
+                            """INSERT INTO samples(camera,session,created,compliant,violation,unknown,source)
+                        VALUES(:c,:s,:t,:a,:b,:u,:source)""",
+                            source=self.feed.c["source"],
                             c=self.feed.id,
                             s=self.session,
                             t=wall,
@@ -122,12 +137,13 @@ class Analysis:
                             b=counts["VIOLATION"],
                             u=counts["UNKNOWN"],
                         )
-                    self.last_sample = stamp
+                    self.last_sample = observation_time
                 ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 84])
                 if not ok:
                     raise OSError("JPEG encoding failed")
                 self.image = (*frame[:3], jpg.tobytes(), source_session)
                 self.times.append(clock())
+                self.inferences.append(ms)
                 fps = (
                     round((len(self.times) - 1) / (self.times[-1] - self.times[0]), 1)
                     if len(self.times) > 1
@@ -137,6 +153,7 @@ class Analysis:
                     "state": "Running",
                     "workers": people,
                     "inference_ms": ms,
+                    "mean_inference_ms": round(sum(self.inferences) / len(self.inferences), 1),
                     "analysis_fps": fps,
                     "skipped": self.skipped,
                     "revision": current,
@@ -164,7 +181,7 @@ class Analysis:
             image
             and image[4] == self.feed.sid
             and clock() - image[2] < 1
-            and self.feed.state == "Live"
+            and self.feed.state in ("Live", "Playback")
             and not self.feed.cancel.is_set()
         ):
             return image

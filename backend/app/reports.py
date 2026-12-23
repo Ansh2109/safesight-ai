@@ -2,16 +2,19 @@
 
 import csv
 import io
+import os
+import subprocess
 import time
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import psutil
 from fastapi import APIRouter, Depends, Query, Response
 from reportlab.pdfgen.canvas import Canvas
 
-from . import auth
+from . import auth, inputs
 from .database import audit, first, rows, tx
 from .inference import detector
 
@@ -32,8 +35,8 @@ def period(days: int = Query(7, ge=1, le=90), camera: str = ""):
 def ledger(scope):
     return rows(
         """SELECT i.id,i.confirmed,c.name AS camera,i.track,i.category,i.zone_name,i.priority,i.state,
-        i.ack,i.disposition,i.confidence FROM incidents i JOIN cameras c ON c.id=i.camera
-        WHERE i.confirmed>=:a AND i.confirmed<:b AND (:c='' OR i.camera=:c) ORDER BY i.confirmed DESC""",
+        i.ack,i.disposition,i.confidence,i.source,i.media_time FROM incidents i JOIN cameras c ON c.id=i.camera
+        WHERE i.confirmed>=:a AND i.confirmed<:b AND ((:c='' AND i.source!='file') OR i.camera=:c) ORDER BY i.confirmed DESC""",
         **scope,
     )
 
@@ -43,11 +46,11 @@ def overview(scope=Depends(period)):
     items = ledger(scope)
     counts = first(
         """SELECT COALESCE(sum(compliant),0) AS good,COALESCE(sum(violation),0) AS bad,
-        COALESCE(sum(unknown),0) AS unknown FROM samples WHERE created>=:a AND created<:b AND (:c='' OR camera=:c)""",
+        COALESCE(sum(unknown),0) AS unknown FROM samples WHERE created>=:a AND created<:b AND ((:c='' AND source!='file') OR camera=:c)""",
         **scope,
     )
     current = first(
-        """SELECT count(*) AS active FROM incidents WHERE state='ACTIVE' AND (:c='' OR camera=:c)""",
+        """SELECT count(*) AS active FROM incidents WHERE state='ACTIVE' AND ((:c='' AND source!='file') OR camera=:c)""",
         c=scope["c"],
     )
     known = counts["good"] + counts["bad"]
@@ -84,9 +87,29 @@ def model():
     return detector.status
 
 
+def gpu_load():
+    if os.name != "nt" or "SystemRoot" not in os.environ:
+        return None
+    path = Path(os.environ["SystemRoot"]) / "System32" / "nvidia-smi.exe"
+    if not path.is_file():
+        return None
+    try:
+        value = subprocess.check_output(
+            [str(path), "-i", "0", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+            timeout=2,
+            stderr=subprocess.DEVNULL,
+            **inputs.process_options(),
+        )
+        return int(value)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 @router.get("/system/metrics")
 def metrics(u=Depends(auth.admin)):
     return {
+        "cpu_percent": psutil.cpu_percent(interval=0.1),
+        "gpu_percent": gpu_load(),
         "ram_mb": round(psutil.Process().memory_info().rss / 1048576),
         "available_mb": round(psutil.virtual_memory().available / 1048576),
     }
@@ -110,7 +133,7 @@ def safe(cell):
 
 
 def metadata(scope):
-    return f"{date(scope['a']):%d %b %Y} to {date(scope['b']):%d %b %Y %H:%M:%S} IST / Camera ID: {scope['c'] or 'All'}"
+    return f"{date(scope['a']):%d %b %Y} to {date(scope['b']):%d %b %Y %H:%M:%S} IST / Camera ID: {scope['c'] or 'All live cameras'}"
 
 
 @router.get("/reports/csv")
@@ -132,6 +155,8 @@ def csv_report(scope=Depends(period), u=Depends(auth.operator)):
             "Acknowledged by",
             "Review",
             "Confidence",
+            "Source",
+            "Media time (seconds)",
         ]
     )
     for row in items:
@@ -187,6 +212,8 @@ def pdf_report(scope=Depends(period), u=Depends(auth.operator)):
             ["confirmed", "camera", "track", "category", "zone_name", "state", "disposition"],
         ):
             value = str(row[field] or "Pending")
+            if field == "camera" and row["source"] == "file":
+                value = "Recording " + value
             pdf.drawString(x, y, value[:19])
         y -= 19
     pdf.save()

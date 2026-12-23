@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 from collections import deque
+from typing import Literal
 
 import cv2
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -12,9 +13,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
-from . import auth, incidents
+from . import auth, incidents, inputs
 from .database import audit, first, rows, tx, uid
 from .pipeline import Analysis
+from .sources import paced, source_for
 
 router = APIRouter(prefix="/cameras", dependencies=[Depends(auth.current)])
 lock = threading.RLock()
@@ -32,7 +34,10 @@ def config(id):
 class Camera(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"\S")
     location: str = Field(min_length=1, max_length=80, pattern=r"\S")
-    device: int = Field(ge=0, le=15)
+    source: Literal["webcam", "rtsp", "http", "file"] = "webcam"
+    input_key: str = Field(default="", max_length=80)
+    enabled: bool = True
+    device: int = Field(default=0, ge=0, le=15)
     width: int = Field(default=1280, ge=320, le=1920)
     height: int = Field(default=720, ge=240, le=1080)
     fps: int = Field(default=20, ge=5, le=30)
@@ -46,11 +51,14 @@ class Feed:
         self.sid = uid()
         self.cancel = threading.Event()
         self.ready = threading.Event()
+        self.analysis_frame = threading.Event()
         self.raw = self.jpeg = None
         self.times = deque(maxlen=40)
         self.state = "Starting"
         self.message = ""
         self.count = 0
+        self.duplicates = 0
+        self.opened = clock()
         self.started = time.time()
         self.analyze = analyze
         self.viewers = 0
@@ -58,6 +66,9 @@ class Feed:
         self.retry_at = 0.0
         self.last_read = None
         self.backend = None
+        self.file = c.get("source") == "file"
+        self.position = self.duration = None
+        self.active_source = None
         self.reconnects = 0
         self.capture = threading.Thread(target=self.grab, daemon=True)
         self.renderer = threading.Thread(target=self.render, daemon=True)
@@ -85,22 +96,45 @@ class Feed:
         while not self.cancel.is_set():
             cap = None
             try:
-                cap = cv2.VideoCapture(self.c["device"], [cv2.CAP_MSMF, cv2.CAP_DSHOW][driver % 2])
-                if not cap.isOpened():
-                    raise OSError()
-                self.backend = "Media Foundation" if driver % 2 == 0 else "DirectShow"
-                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-                for key, k in [("width", 3), ("height", 4), ("fps", 5)]:
-                    cap.set(k, self.c[key])
+                if self.file and self.analyze:
+                    while not self.analysis.ready.wait(0.1):
+                        if self.cancel.is_set():
+                            return
+                        if self.analysis.stats["state"] == "Unavailable":
+                            self.finish(
+                                "Failed", "Analysis unavailable. Check models or use Preview only."
+                            )
+                            return
+                cap = source_for(self.c, driver)
+                self.active_source = cap
+                cap.open()
+                self.backend = cap.backend
+                self.duration = cap.duration
                 old = None
+                previous = None
                 moved = clock()
                 warning = ""
-                while not self.cancel.is_set():
-                    begin = clock()
-                    ok, img = cap.read()
-                    if not ok or img is None or not img.size or img.ndim != 3 or img.shape[2] != 3:
-                        raise OSError("No usable BGR frame")
+                for img in paced(self, cap):
+                    if self.cancel.is_set():
+                        break
+                    if img is None or not img.size or img.ndim != 3 or img.shape[2] != 3:
+                        raise OSError("Invalid image")
+                    self.position = cap.position
                     now = clock()
+                    self.last_read = time.time()
+                    # Some Windows drivers return one exposure twice. A repeated
+                    # buffer must never advance a pending PPE confirmation.
+                    if not self.file:
+                        if (
+                            previous is not None
+                            and previous.shape == img.shape
+                            and cv2.norm(previous, img, cv2.NORM_INF) == 0
+                        ):
+                            self.duplicates += 1
+                            if self.raw and now - self.raw[2] > 3:
+                                self.change("Degraded", "Frozen image")
+                            continue
+                        previous = img
                     if old is None and self.count:
                         self.new_session()
                     if self.count % 8 == 0 or old is None:
@@ -121,27 +155,78 @@ class Feed:
                         )
                     self.count += 1
                     self.times.append(now)
-                    self.last_read = time.time()
                     self.retry_at = 0
-                    self.raw = (self.count, self.last_read, now, img, warning, self.sid)
+                    self.raw = (
+                        self.count,
+                        self.last_read,
+                        now,
+                        img,
+                        warning,
+                        self.sid,
+                        self.position,
+                    )
                     self.ready.set()
-                    self.change("Degraded" if warning else "Live", warning)
+                    self.analysis_frame.set()
+                    self.change(
+                        "Degraded" if warning else "Playback" if self.file else "Live", warning
+                    )
                     delay = 1
-                    self.cancel.wait(max(0, 1 / self.c["fps"] - (clock() - begin)))
-            except Exception:
-                logging.getLogger(__name__).exception("Camera read failed, scheduling a retry")
+            except EOFError:
+                if self.file:
+                    end = clock() + 1
+                    while (
+                        self.analyze
+                        and self.analysis.stats.get("frame") != self.count
+                        and clock() < end
+                        and not self.cancel.wait(0.02)
+                    ):
+                        pass
+                    self.finish("Ended", "End of recording")
+                    return
+                raise
+            except (OSError, ValueError, KeyError, cv2.error):
+                if self.cancel.is_set():
+                    return
                 self.raw = self.jpeg = None
+                self.analysis_frame.set()
                 self.times.clear()
+                if self.file:
+                    self.finish(
+                        "Failed",
+                        "Recording unavailable or invalid. Check FFmpeg, format and file integrity.",
+                    )
+                    return
                 self.retry_at = clock() + delay
                 self.change(
-                    "Retrying", "Check Windows camera access, device index and other camera apps."
+                    "Retrying",
+                    "Check the authorised camera, network and stream format."
+                    if self.c.get("source", "webcam") != "webcam"
+                    else "Check Windows camera access, device index and other camera apps.",
                 )
                 driver += 1
             finally:
                 if cap is not None:
-                    cap.release()
+                    cap.close()
+                self.active_source = None
             self.cancel.wait(delay)
             delay = min(delay * 2, 15)
+
+    def finish(self, state, message):
+        if self.cancel.is_set():
+            return
+        self.raw = self.jpeg = None
+        self.cancel.set()
+        self.ready.set()
+        self.analysis_frame.set()
+        incidents.interrupt(self.sid, message)
+        with tx() as q:
+            q(
+                "UPDATE monitoring_sessions SET ended=:t,reason=:reason WHERE id=:id",
+                t=time.time(),
+                reason=message,
+                id=self.sid,
+            )
+        self.change(state, message)
 
     def new_session(self):
         previous = self.sid
@@ -201,19 +286,26 @@ class Feed:
             if img and len(times) > 1 and times[-1] > times[0]
             else None
         )
+        ended = self.state in ("Ended", "Failed")
         state = (
-            "Stopping"
+            self.state
+            if ended
+            else "Stopping"
             if self.cancel.is_set()
             else "Stale"
-            if self.state in ("Live", "Degraded") and not img
+            if self.state in ("Live", "Playback", "Degraded") and not img
             else self.state
         )
         return {
             "state": state,
             "message": self.message,
-            "session": self.sid,
+            "session": None if ended else self.sid,
+            "media_time": self.position,
+            "duration": self.duration,
             "started": self.started,
-            "ai": self.analysis.status()
+            "ai": {"state": "Off"}
+            if ended
+            else self.analysis.status()
             if self.analyze
             else {
                 "state": "Off",
@@ -229,6 +321,8 @@ class Feed:
             else None,
             "reconnects": self.reconnects,
             "frames": self.count,
+            "duplicates": self.duplicates,
+            "uptime": None if ended else round(clock() - self.opened),
             "capture_fps": hz,
             "age_ms": round(1000 * (clock() - img[2])) if img else None,
             "size": list(raw[3].shape[:2][::-1]) if raw and img else None,
@@ -259,12 +353,29 @@ def add(body: Camera, u=Depends(auth.admin)):
     return save(uid(), body, u, True)
 
 
+def release_finished(id):
+    if id in owners and owners[id].state in ("Failed", "Ended"):
+        owners[id].capture.join(3)
+        if owners[id].analysis.thread.is_alive():
+            owners[id].analysis.thread.join(2)
+        if owners[id].capture.is_alive() or owners[id].analysis.thread.is_alive():
+            raise HTTPException(409, "Recording is closing. Retry shortly.")
+        del owners[id]
+
+
 def save(id, body, u, new):
+    try:
+        inputs.validate(body.source, body.input_key)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from None
     with lock:
+        release_finished(id)
         if id in owners:
             raise HTTPException(409, "Stop monitoring before editing.")
         if not new:
             existing = config(id)
+            if existing["source"] != body.source or existing["input_key"] != body.input_key:
+                raise HTTPException(409, "Register a new source to keep its history separate.")
             if any(
                 existing[k] != getattr(body, k) for k in ("device", "width", "height")
             ) and first("SELECT id FROM zones WHERE camera=:c AND archived=0", c=id):
@@ -277,19 +388,19 @@ def save(id, body, u, new):
                 args = {**body.model_dump(), "id": id, "t": time.time()}
                 if new:
                     q(
-                        """INSERT INTO cameras(id,name,location,device,width,height,fps,created,updated)
-                  VALUES(:id,:name,:location,:device,:width,:height,:fps,:t,:t)""",
+                        """INSERT INTO cameras(id,name,location,device,width,height,fps,created,updated,source,input_key,enabled)
+                  VALUES(:id,:name,:location,:device,:width,:height,:fps,:t,:t,:source,:input_key,:enabled)""",
                         **args,
                     )
                 elif not q(
                     """UPDATE cameras SET name=:name,location=:location,device=:device,width=:width,height=:height,
-                    fps=:fps,updated=:t WHERE id=:id AND archived=0 AND updated=:updated""",
+                    fps=:fps,enabled=:enabled,updated=:t WHERE id=:id AND archived=0 AND updated=:updated""",
                     **args,
                 ).rowcount:
                     raise HTTPException(409, "Reload camera details.")
                 audit(q, u["login"], "camera.create" if new else "camera.edit", id)
         except IntegrityError:
-            raise HTTPException(409, "This device is already registered.")
+            raise HTTPException(409, "This input is already registered.")
     return detail(id)
 
 
@@ -301,6 +412,7 @@ def edit(id: str, body: Camera, u=Depends(auth.admin)):
 @router.delete("/{id}")
 def archive(id: str, updated: float, u=Depends(auth.admin)):
     with lock, tx() as q:
+        release_finished(id)
         if id in owners:
             raise HTTPException(409, "Stop monitoring before removing.")
         if not q(
@@ -321,6 +433,9 @@ def start(id: str, u=Depends(auth.operator), analyze: bool = True):
 def launch(id, u, analyze):
     with lock:
         c = config(id)
+        if not c["enabled"]:
+            raise HTTPException(409, "Enable this source before starting it.")
+        release_finished(id)
         if id not in owners:
             f = Feed(c, analyze)
             with tx() as q:
@@ -350,7 +465,11 @@ def stop(id: str, u=Depends(auth.operator)):
             f.raw = f.jpeg = None
             f.analysis.image = None
             f.ready.set()
-            f.capture.join(4)
+            f.analysis_frame.set()
+            active_source = f.active_source
+            if active_source and f.c["source"] != "webcam":
+                active_source.abort()
+            f.capture.join(7)
             f.renderer.join(2)
             if f.analysis.thread.is_alive():
                 f.analysis.thread.join(2)
@@ -359,7 +478,7 @@ def stop(id: str, u=Depends(auth.operator)):
                 raise HTTPException(503, "Device is still releasing. Retry stop.")
             with tx() as q:
                 q(
-                    "UPDATE monitoring_sessions SET ended=:t,reason='stopped' WHERE id=:id",
+                    "UPDATE monitoring_sessions SET ended=:t,reason='stopped' WHERE id=:id AND ended IS NULL",
                     t=time.time(),
                     id=f.sid,
                 )
@@ -371,6 +490,7 @@ def stop(id: str, u=Depends(auth.operator)):
 @router.post("/{id}/test")
 def probe(id: str, u=Depends(auth.operator)):
     with lock:
+        release_finished(id)
         active = id in owners
         if not active:
             launch(id, u, False)
@@ -379,8 +499,12 @@ def probe(id: str, u=Depends(auth.operator)):
             while clock() < end:
                 if owners[id].latest():
                     return detail(id)
+                if owners[id].cancel.is_set():
+                    break
                 time.sleep(0.1)
-            raise HTTPException(503, "No frames. Check the webcam and privacy settings.")
+            raise HTTPException(
+                503, "No frames. Check source access, stream settings or recording format."
+            )
         finally:
             if not active:
                 stop(id, u)
@@ -433,7 +557,7 @@ async def stream(id: str, request: Request, preview: bool = False):
                     + img[3]
                     + b"\r\n"
                 )
-            await asyncio.sleep(0.025)
+            await asyncio.sleep(0.008)
 
     return StreamingResponse(send(), media_type="multipart/x-mixed-replace; boundary=frame")
 

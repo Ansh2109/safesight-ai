@@ -305,6 +305,8 @@ class Episodes:
                     "observed": e["observed"],
                     "confirmed": wall,
                     "frame": seq,
+                    "source": settings.get("source", "webcam"),
+                    "media_time": frame[6] if len(frame) > 6 else None,
                     "context": {
                         "policy": p,
                         "zones": [

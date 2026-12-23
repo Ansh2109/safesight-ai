@@ -28,6 +28,8 @@ def emit(q, id, action, reason=None):
 def confirm(data, image):
     id = uid()
     params = dict(data)
+    params.setdefault("source", "webcam")
+    params.setdefault("media_time", None)
     context = json.dumps(params.pop("context", {}), allow_nan=False)
     # A continuous PPE breach is one worker/item episode even across overlapping
     # policies. Restricted areas each require a separate episode.
@@ -54,10 +56,10 @@ def confirm(data, image):
             inserted = q(
                 """INSERT INTO incidents(id,camera,session,track,category,zone,zone_name,priority,confidence,reason,
                 model,revision,observed,confirmed,frame,state,changed,evidence,last_observed,context,
-                evidence_sha256,evidence_bytes,evidence_error,episode_scope)
+                evidence_sha256,evidence_bytes,evidence_error,episode_scope,source,media_time)
                 VALUES(:id,:camera,:session,:track,:category,:zone,:zone_name,:priority,:confidence,:reason,
                 :model,:revision,:observed,:confirmed,:frame,'ACTIVE',:confirmed,:evidence,:confirmed,
-                :context,:digest,:size,:error,:scope) ON CONFLICT DO NOTHING""",
+                :context,:digest,:size,:error,:scope,:source,:media_time) ON CONFLICT DO NOTHING""",
                 **params,
                 id=id,
                 evidence=name,
@@ -280,7 +282,7 @@ def review(id: str, body: Review, u=Depends(auth.operator)):
 def changes(after):
     return rows(
         """SELECT e.seq,e.incident,CASE WHEN e.action='reviewed' AND e.reason='Close' THEN 'CLOSED' ELSE e.action END AS action,
-         e.created,i.camera,c.name AS camera_name,i.category,i.track,i.zone_name,i.priority,i.confirmed
+         e.created,i.camera,c.name AS camera_name,i.category,i.track,i.zone_name,i.priority,i.confirmed,i.source,i.media_time
         FROM events e JOIN incidents i ON e.incident=i.id JOIN cameras c ON i.camera=c.id
         WHERE e.seq>:n ORDER BY seq LIMIT 100""",
         n=after,

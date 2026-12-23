@@ -9,7 +9,7 @@ from filelock import FileLock
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import auth, camera, incidents, reports, rules
+from . import auth, camera, incidents, inputs, reports, rules
 from .database import HOME, ROOT, engine, migrate
 
 ORIGINS = {
@@ -34,6 +34,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 prefix = "/api/v1"
 app.include_router(auth.router, prefix=prefix)
 app.include_router(camera.router, prefix=prefix)
+app.include_router(inputs.router, prefix=prefix)
 app.include_router(rules.router, prefix=prefix)
 app.include_router(incidents.router, prefix=prefix)
 app.include_router(reports.router, prefix=prefix)

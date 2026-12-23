@@ -75,6 +75,37 @@ def test_stale_frames_and_previous_session_are_not_served(monkeypatch):
     assert feed.latest() is None
 
 
+def test_driver_repeats_do_not_advance_the_analysis_clock(monkeypatch):
+    migrate()
+    feed = camera.Feed(camera.config("local"), False)
+    first_frame = np.full((240, 320, 3), 55, np.uint8)
+    next_frame = first_frame.copy()
+    next_frame[100, 70, 0] += 1
+
+    class Source:
+        backend = "unit"
+        duration = position = None
+
+        def open(self):
+            pass
+
+        def close(self):
+            pass
+
+    def repeated(owner, source):
+        yield first_frame
+        yield first_frame.copy()
+        yield first_frame.copy()
+        yield next_frame
+        owner.cancel.set()
+
+    monkeypatch.setattr(camera, "source_for", lambda *args: Source())
+    monkeypatch.setattr(camera, "paced", repeated)
+    feed.grab()
+    assert feed.raw[0] == 2 and feed.raw[3] is next_frame
+    assert feed.status()["duplicates"] == 2
+
+
 def test_stop_interrupts_retry_even_if_camera_never_opened(monkeypatch):
     migrate()
     released = []
