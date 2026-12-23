@@ -13,7 +13,7 @@ import {
   ChartColumn,
 } from "lucide-react";
 import { api, type User } from "./services/api";
-import { Brand } from "./App";
+import { Brand } from "./components/Brand";
 import { Monitor, CameraManager, type CameraInfo } from "./features/Cameras";
 import {
   Case,
@@ -173,6 +173,7 @@ export default function Workspace({
                 path="/cameras"
                 element={
                   <CameraManager
+                    select={select}
                     cameras={cameras}
                     admin={user.role === "ADMIN"}
                     run={run}
@@ -185,8 +186,16 @@ export default function Workspace({
                   <>
                     <div className="title">
                       <div>
-                        <h1>Live monitor</h1>
-                        <p>Real-time camera supervision</p>
+                        <h1>
+                          {cam?.source === "file"
+                            ? "Recording review"
+                            : "Live monitor"}
+                        </h1>
+                        <p>
+                          {cam?.source === "file"
+                            ? "Local playback · Excluded from live totals"
+                            : "Real-time camera supervision"}
+                        </p>
                       </div>
                       {cam && (
                         <select
@@ -197,6 +206,7 @@ export default function Workspace({
                           {cameras.map((c) => (
                             <option value={c.id} key={c.id}>
                               {c.name}
+                              {c.source === "file" ? " · Recording" : ""}
                             </option>
                           ))}
                         </select>

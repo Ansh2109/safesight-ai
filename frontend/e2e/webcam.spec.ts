@@ -111,6 +111,15 @@ test("real webcam changes in React and releases on stop", async ({ page }) => {
       });
       expect((await status()).ai.frame).toBeGreaterThan(startFrame);
       expect(measured.distinct).toBeGreaterThan(5);
+      const display = page.getByTestId("display-rate");
+      await expect(display).toHaveText(/\d+.* fps/);
+      expect(c.ai.mean_inference_ms).toBeGreaterThan(0);
+      console.log(
+        "Dashboard display",
+        await display.innerText(),
+        "repeated buffers suppressed",
+        c.duplicates,
+      );
       console.log(
         "Five-second browser canvas sample",
         measured,

@@ -18,9 +18,16 @@ export async function api<T>(
     headers: {
       "x-safesight": "1",
       "x-csrf-token": csrf,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(body === undefined
+        ? {}
+        : {
+            "Content-Type":
+              body instanceof Blob
+                ? "application/octet-stream"
+                : "application/json",
+          }),
     },
-    body: JSON.stringify(body),
+    body: body instanceof Blob ? body : JSON.stringify(body),
   });
   if (res.status === 401 && csrf) window.dispatchEvent(new Event("expired"));
   const data = await res.json().catch(() => null);

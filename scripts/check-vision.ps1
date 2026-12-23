@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidateSet(2,3,4,5,6)][int]$Phase)
+param([Parameter(Mandatory=$true)][ValidateSet(2,3,4,5,6,7,8)][int]$Phase)
 . "$PSScriptRoot\env.ps1"
 $log=Join-Path $Cache "phase$Phase-check.log"
 $oldEnvironment=@{}
@@ -70,6 +70,19 @@ try {
             Set-Location "$Root\frontend"
             Invoke-VisionCheck '[3/4] Build dashboard' npm.cmd @('run','build')
             Invoke-VisionCheck '[4/4] Resize, full screen, undo and save in Chrome' npm.cmd @('run','test:e2e','--','zones.spec.ts')
+        } elseif ($Phase -eq 7) {
+            Set-Location "$Root\frontend"
+            Invoke-VisionCheck '[1/3] Alert ordering and reminder rules' npm.cmd @('run','test:unit')
+            Invoke-VisionCheck '[2/3] Build dashboard' npm.cmd @('run','build')
+            Invoke-VisionCheck '[3/3] Dashboard, review, alert volume and recovery in Chrome' npm.cmd @('run','test:e2e','--','dashboard.spec.ts','evidence.spec.ts')
+        } elseif ($Phase -eq 8) {
+            if (-not (Test-Path -LiteralPath "$Cache\street.webm")) {
+                throw 'Requires the public sample in docs\TESTING.md. No download was made.'
+            }
+            Invoke-VisionCheck '[1/3] Import, playback, local RTSP and MJPEG reconnect' $Python @('-m','pytest','-q','tests/test_inputs.py')
+            Set-Location "$Root\frontend"
+            Invoke-VisionCheck '[2/3] Build dashboard' npm.cmd @('run','build')
+            Invoke-VisionCheck '[3/3] Recording, real analysis and separate reports in Chrome' npm.cmd @('run','test:e2e','--','recording.spec.ts')
         } else {
             Invoke-VisionCheck '[1/4] Episodes, migration, evidence failures, access and restart' $Python @('-m','pytest','-q','tests/test_safety.py','tests/test_incidents.py','tests/test_capture.py')
             Set-Location "$Root\frontend"

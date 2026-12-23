@@ -42,12 +42,15 @@ test("admin, camera configuration, rules and alert socket", async ({
   );
   await page.getByLabel("Detection sensitivity").selectOption("manual");
   await expect(page.getByLabel(/PPE confidence/)).toHaveValue("0.45");
+  // Leave the new default active for the full-suite physical camera check.
+  await page.getByLabel("Detection sensitivity").selectOption("balanced");
   await page.getByText("Apply rules").click();
   await expect(page.getByText("Apply rules")).toHaveCount(0);
   await page.getByTitle("Incident center").click();
   await expect(page.getByText("No matching incidents.")).toBeVisible();
   await page.getByTitle("Analytics").click();
   await expect(page.getByText("PPE coverage")).toBeVisible();
+  await expect(page.getByText(/Server memory .* CPU [0-9.]+%/)).toBeVisible();
   for (const format of ["CSV", "PDF"]) {
     const file = page.waitForEvent("download");
     await page.getByText(format, { exact: true }).click();

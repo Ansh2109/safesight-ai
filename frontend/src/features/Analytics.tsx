@@ -54,7 +54,12 @@ export default function Analytics({
   const metrics = useQuery({
     queryKey: ["metrics"],
     queryFn: () =>
-      api<{ ram_mb: number; available_mb: number }>("/system/metrics"),
+      api<{
+        ram_mb: number;
+        available_mb: number;
+        cpu_percent: number;
+        gpu_percent: number | null;
+      }>("/system/metrics"),
     enabled: admin,
     refetchInterval: 5000,
   });
@@ -64,7 +69,10 @@ export default function Analytics({
       <div className="title">
         <div>
           <h1>Safety analytics</h1>
-          <p>System confirmations, including rejected cases</p>
+          <p>
+            System confirmations, including rejected cases. Select a recording
+            to review playback only.
+          </p>
         </div>
         <div className="actions">
           <select
@@ -73,10 +81,11 @@ export default function Analytics({
             onChange={(e) => select(e.target.value)}
             style={{ width: "auto" }}
           >
-            <option value="">All cameras</option>
+            <option value="">All live cameras</option>
             {cameras.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+                {c.source === "file" ? " · Recording" : ""}
               </option>
             ))}
           </select>
@@ -207,7 +216,7 @@ export default function Analytics({
             <article className="body stack">
               <h2>Processing performance</h2>
               {cameras
-                .filter((c) => !camera || c.id === camera)
+                .filter((c) => (camera ? c.id === camera : c.source !== "file"))
                 .map((c) => (
                   <div key={c.id}>
                     <strong>
@@ -225,6 +234,9 @@ export default function Analytics({
                 <small>
                   Server memory {metrics.data.ram_mb} MiB · Available RAM{" "}
                   {metrics.data.available_mb} MiB
+                  {" · CPU " + metrics.data.cpu_percent + "%"}
+                  {metrics.data.gpu_percent != null &&
+                    " · GPU 0 " + metrics.data.gpu_percent + "%"}
                 </small>
               )}
             </article>

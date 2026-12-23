@@ -1,23 +1,14 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, ScanEye, LockKeyhole } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { api, identify, type User } from "./services/api";
 import { Button } from "./components/ui/Button";
-import Workspace from "./Workspace";
+import { Brand } from "./components/Brand";
+const Workspace = lazy(() => import("./Workspace"));
 
-export function Brand() {
-  return (
-    <div className="brand">
-      <ScanEye size={34} />
-      <strong>
-        SafeSight <span>AI</span>
-      </strong>
-    </div>
-  );
-}
 const schema = z.object({
   login: z
     .string()
@@ -59,13 +50,21 @@ export default function App() {
   }, [cache, reset]);
   if (user)
     return (
-      <Workspace
-        user={user}
-        logout={async () => {
-          await api("/auth/logout", {});
-          window.dispatchEvent(new Event("expired"));
-        }}
-      />
+      <Suspense
+        fallback={
+          <main className="login" role="status">
+            Opening dashboard…
+          </main>
+        }
+      >
+        <Workspace
+          user={user}
+          logout={async () => {
+            await api("/auth/logout", {});
+            window.dispatchEvent(new Event("expired"));
+          }}
+        />
+      </Suspense>
     );
   const submit = handleSubmit(async (input) => {
     try {

@@ -30,13 +30,14 @@ export function ActivitySummary({
   });
   const s = q.data;
   const peak = Math.max(1, ...(s?.series.map((row) => row.count) ?? []));
-  const connected = cameras.filter(
+  const devices = cameras.filter((c) => c.source !== "file" && c.enabled);
+  const connected = devices.filter(
     (c) => c.session && c.size && c.state !== "Stale",
   ).length;
   return (
     <article className="daily">
       <div className="bar">
-        <h2>Shift overview</h2>
+        <h2>{cam.source === "file" ? "Playback summary" : "Shift overview"}</h2>
         <small>{cam.name} · Today in IST</small>
       </div>
       {!online || q.isError ? (
@@ -49,9 +50,9 @@ export function ActivitySummary({
         <>
           <div className="dailyMetrics">
             <div>
-              <small>Sources online</small>
+              <small>Live sources online</small>
               <strong>
-                {connected} / {cameras.length}
+                {connected} / {devices.length}
               </strong>
             </div>
             <div>

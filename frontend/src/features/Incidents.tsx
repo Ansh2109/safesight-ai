@@ -34,6 +34,13 @@ type Notice = {
   confirmed: number;
   created: number;
 };
+function recordingTime(c: Notice) {
+  return c.source === "file"
+    ? "Recording" +
+        (c.media_time != null ? " at " + c.media_time.toFixed(1) + " s" : "") +
+        " · "
+    : "";
+}
 type Incident = Notice & {
   id: string;
   camera_name: string;
@@ -220,7 +227,7 @@ export function NoticeBar({
       <TriangleAlert />
       <div>
         <strong>
-          {item.source === "file" ? "Recording · " : ""}
+          {recordingTime(item)}
           {item.action === "reminder" ? "Reminder · " : ""}
           {item.category}
         </strong>{" "}
@@ -300,7 +307,10 @@ export function Recent({ camera }: { camera: string }) {
               <p>
                 #{row.track} · {row.state.replaceAll("_", " ")}
               </p>
-              <small>{when(row.confirmed)} IST</small>
+              <small>
+                {recordingTime(row)}
+                {when(row.confirmed)} IST
+              </small>
             </div>
           </Link>
         ))
@@ -471,6 +481,7 @@ export function Incidents() {
                   {c.category} · #{c.track}
                 </strong>
                 <p>
+                  {recordingTime(c)}
                   {c.camera_name} / {c.zone_name}
                 </p>
                 {c.evidence === "Unavailable" && (
@@ -566,6 +577,7 @@ export function Case() {
             {c.category} · Worker #{c.track}
           </h1>
           <p>
+            {recordingTime(c)}
             {when(c.confirmed)} IST · {c.camera_name} ·{" "}
             {c.state.replaceAll("_", " ")}
           </p>

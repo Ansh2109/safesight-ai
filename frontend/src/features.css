@@ -12,9 +12,14 @@
 }
 .dailyMetrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 16px;
   padding: 15px 20px;
+}
+.dailyMetrics small {
+  line-height: 1.35;
+  display: block;
+  min-height: 1.6em;
 }
 .dailyMetrics strong {
   display: block;

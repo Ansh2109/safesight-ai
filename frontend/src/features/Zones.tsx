@@ -161,7 +161,10 @@ export function Zones({
         <article ref={panel} className="zonePanel">
           <div className="bar">
             <h2>{edit ? "Edit boundary" : "Camera view"}</h2>
-            <small>{cam.name}</small>
+            <small>
+              {cam.name}
+              {cam.source === "file" ? " · Recording" : ""}
+            </small>
             {document.fullscreenEnabled && (
               <button
                 className="actions"
@@ -197,7 +200,7 @@ export function Zones({
                 preview
               />
             ) : (
-              <p>Start preview or monitoring to see live video.</p>
+              <p>Start preview or analysis to see the source.</p>
             )}
             <Stage
               width={width}
