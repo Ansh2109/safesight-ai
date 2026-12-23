@@ -11,8 +11,10 @@ function Invoke-FoundationCheck {
     $label | Out-File -LiteralPath $log -Encoding utf8 -Append
     try {
         & $Check | Out-File -LiteralPath $log -Encoding utf8 -Append
+        "$label PASSED" | Out-File -LiteralPath $log -Encoding utf8 -Append
         Write-Host 'PASSED' -ForegroundColor Green
     } catch {
+        "$label FAILED. $_" | Out-File -LiteralPath $log -Encoding utf8 -Append
         Write-Host 'FAILED' -ForegroundColor Red
         throw
     }

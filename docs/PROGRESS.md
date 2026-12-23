@@ -27,7 +27,7 @@ A phase is a development step. **P0** means all the features needed for the firs
 | 0 | Decide what to build | **Complete.** Requirements and technical plan saved. |
 | 1 | Get the app running | **Complete.** All 7 checks passed. |
 | 2 | Show the real webcam | **Working.** Chrome displayed changing 1280 × 720 video. Reconnection was tested with a controlled camera failure. |
-| 3 | Detect helmets and vests | **Needs improvement.** The GPU runs the models. They still miss many missing items. |
+| 3 | Detect helmets and vests | **Needs improvement.** The models run on the GPU but often fail to flag a missing helmet or vest. |
 | 4 | Follow individual workers | **Partly verified.** IDs stayed stable on repeated images. Moving workers still need testing. |
 | 5 | Draw and monitor restricted areas | **Partly verified.** Drawing worked on the webcam. A public image triggered an alert. Physical entry and exit remain to be checked. |
 | 6 | Save incidents and pictures | **Working in tests.** Evidence opened and review history survived restart. |
@@ -40,6 +40,8 @@ A phase is a development step. **P0** means all the features needed for the firs
 **Next physical check, when you are ready.** Open [Guided check.cmd](../Guided%20check.cmd) in a safe indoor space. Test the helmet, vest and restricted area. You chose to do this later. The earlier live test could not confidently judge the equipment.
 
 ### Technical history
+
+The Windows browser test server now uses the selector event loop to handle Chrome closing its connections. The final Phase 1 run logged all seven passes without a connection reset. This change only affects the automated test server.
 
 The detailed notes below are in reverse date order. The first attempt to run the new checker stopped when Windows PowerShell treated a package tool's progress message as an error. The checker now uses each program's exit code. The complete rerun passed all seven steps, including the new database restart test.
 

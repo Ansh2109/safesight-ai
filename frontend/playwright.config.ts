@@ -14,8 +14,10 @@ export default defineConfig({
     video: "off",
   },
   webServer: {
+    // Chrome closes pooled connections when a test context is destroyed.
+    // Use the selector loop for this short-lived Windows test server.
     command:
-      ".venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8019 --log-level warning",
+      ".venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8019 --loop asyncio:SelectorEventLoop --log-level warning",
     cwd: "../backend",
     url: url + "/api/v1/system/health",
     env: { SS_HOME: process.env.SS_TEST_DB },
